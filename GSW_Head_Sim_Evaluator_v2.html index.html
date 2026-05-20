@@ -1,0 +1,2682 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>GSW Head — Multi-Faculty Sim Evaluator v2</title>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.4/peerjs.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<style>
+:root {
+  --navy: #1F3864; --blue: #2E5C8A; --steel: #5B7B9A;
+  --ltblue: #DCE6F1; --vlight: #F2F6FA;
+  --green: #2E5E3E; --greenfill: #E5F1E7;
+  --red: #8B0000; --redfill: #FBE5E5;
+  --amber: #8B5A00; --amberfill: #FBF1DE;
+  --teal: #0E6E78; --tealfill: #E0F0F3;
+  --grey: #555555; --ltgrey: #CCCCCC;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Arial, sans-serif;
+  background: #fafbfc; color: #222; line-height: 1.45; min-height: 100vh;
+}
+header {
+  background: var(--navy); color: white; padding: 12px 20px;
+  display: flex; align-items: center; justify-content: space-between;
+  box-shadow: 0 2px 4px rgba(0,0,0,0.1); position: sticky; top: 0; z-index: 100;
+  flex-wrap: wrap; gap: 8px;
+}
+header h1 { font-size: 17px; font-weight: 700; }
+header .subtitle { font-size: 11px; color: var(--ltblue); margin-left: 8px; font-weight: 400; }
+.header-right { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.connection-badge {
+  font-size: 11px; padding: 4px 10px; border-radius: 12px;
+  background: rgba(255,255,255,0.15); color: white;
+  display: flex; align-items: center; gap: 6px;
+}
+.connection-dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+.connection-dot.offline { background: #ef4444; }
+.connection-dot.connecting { background: #fbbf24; animation: pulse 1s infinite; }
+@keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.4; } }
+
+nav button {
+  background: transparent; color: white; border: 1px solid rgba(255,255,255,0.3);
+  padding: 6px 12px; border-radius: 4px; cursor: pointer; font-size: 12px;
+  margin-left: 4px; transition: background 0.15s;
+}
+nav button:hover { background: rgba(255,255,255,0.15); }
+nav button.active { background: var(--blue); border-color: var(--blue); }
+
+main { padding: 20px; max-width: 1280px; margin: 0 auto; }
+.screen { display: none; }
+.screen.active { display: block; }
+.hidden { display: none !important; }
+
+h2 { color: var(--navy); font-size: 22px; margin-bottom: 12px; font-weight: 700; }
+h3 { color: var(--blue); font-size: 16px; margin: 14px 0 8px; font-weight: 700; }
+p { margin-bottom: 10px; }
+.muted { color: var(--grey); font-size: 13px; }
+
+.btn {
+  background: var(--navy); color: white; border: none; padding: 10px 18px;
+  border-radius: 5px; cursor: pointer; font-size: 14px; font-weight: 600;
+  transition: opacity 0.15s;
+}
+.btn:hover { opacity: 0.9; }
+.btn:disabled { opacity: 0.4; cursor: not-allowed; }
+.btn-secondary { background: white; color: var(--navy); border: 1px solid var(--navy); }
+.btn-danger { background: var(--red); }
+.btn-success { background: var(--green); }
+.btn-large { padding: 14px 28px; font-size: 16px; }
+.btn-small { padding: 6px 12px; font-size: 12px; }
+
+.card {
+  background: white; border: 1px solid var(--ltgrey); border-radius: 6px;
+  padding: 18px; margin-bottom: 14px; box-shadow: 0 1px 2px rgba(0,0,0,0.04);
+}
+.card-title {
+  font-weight: 700; color: var(--navy); font-size: 15px; margin-bottom: 10px;
+  padding-bottom: 6px; border-bottom: 1px solid var(--ltblue);
+}
+
+input[type=text], input[type=date], input[type=number], select, textarea {
+  width: 100%; padding: 8px 10px; border: 1px solid var(--ltgrey);
+  border-radius: 4px; font-size: 14px; font-family: inherit;
+}
+textarea { resize: vertical; min-height: 60px; }
+label { display: block; font-size: 13px; font-weight: 600; color: var(--grey); margin-bottom: 4px; }
+.form-row { display: grid; gap: 10px; margin-bottom: 12px; }
+.form-row.cols-2 { grid-template-columns: 1fr 1fr; }
+.form-row.cols-3 { grid-template-columns: 1fr 1fr 1fr; }
+.form-row.cols-4 { grid-template-columns: 1fr 1fr 1fr 1fr; }
+@media (max-width: 700px) {
+  .form-row.cols-2, .form-row.cols-3, .form-row.cols-4 { grid-template-columns: 1fr; }
+}
+
+table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 12px; }
+th { background: var(--ltblue); color: var(--navy); text-align: left; padding: 8px 10px; font-weight: 700; border: 1px solid var(--ltgrey); }
+td { padding: 8px 10px; border: 1px solid var(--ltgrey); vertical-align: top; }
+tr:nth-child(even) td { background: var(--vlight); }
+
+.empty-state { text-align: center; padding: 40px 20px; color: var(--grey); }
+.empty-state h3 { color: var(--grey); margin-bottom: 8px; }
+
+/* ROLE SELECT */
+.role-select-grid {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 20px; max-width: 720px; margin: 40px auto;
+}
+@media (max-width: 700px) { .role-select-grid { grid-template-columns: 1fr; } }
+.role-card {
+  background: white; border: 2px solid var(--ltgrey); border-radius: 8px;
+  padding: 28px 22px; text-align: center; cursor: pointer; transition: all 0.15s;
+}
+.role-card:hover { border-color: var(--navy); transform: translateY(-2px); box-shadow: 0 4px 12px rgba(0,0,0,0.08); }
+.role-card.lead { border-color: var(--navy); }
+.role-card .role-icon { font-size: 48px; margin-bottom: 12px; }
+.role-card h3 { font-size: 18px; color: var(--navy); margin-bottom: 8px; }
+.role-card p { font-size: 13px; color: var(--grey); }
+
+/* TIMER BAR */
+.timer-bar {
+  background: var(--navy); color: white; padding: 14px 20px; border-radius: 6px;
+  display: flex; align-items: center; justify-content: space-between;
+  margin-bottom: 16px; gap: 20px; flex-wrap: wrap;
+}
+.timer-display {
+  font-size: 48px; font-weight: 700; font-family: "SF Mono", Consolas, monospace;
+  letter-spacing: 2px; color: white;
+}
+.timer-display.paused { color: #ffb84d; }
+.timer-status { font-size: 13px; color: var(--ltblue); }
+.timer-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+.timer-controls button {
+  background: rgba(255,255,255,0.15); color: white; border: 1px solid rgba(255,255,255,0.3);
+  padding: 8px 16px; border-radius: 4px; font-size: 13px; cursor: pointer; font-weight: 600;
+}
+.timer-controls button:hover { background: rgba(255,255,255,0.25); }
+.timer-controls button:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* TRACKER GRID */
+.tracker-grid {
+  display: grid; grid-template-columns: 260px 1fr 280px; gap: 14px;
+}
+@media (max-width: 1100px) { .tracker-grid { grid-template-columns: 1fr; } }
+
+.trigger-panel, .stats-panel, .chat-panel {
+  background: white; border: 1px solid var(--ltgrey); border-radius: 6px; padding: 12px;
+}
+.trigger-panel h3, .stats-panel h3, .chat-panel h3 {
+  font-size: 13px; color: var(--navy); margin-bottom: 8px; margin-top: 0;
+}
+.trigger-btn {
+  width: 100%; background: var(--vlight); border: 2px solid var(--ltgrey);
+  border-radius: 5px; padding: 10px 12px; margin-bottom: 6px; text-align: left;
+  cursor: pointer; font-size: 13px; font-weight: 600; color: var(--navy);
+  display: flex; justify-content: space-between; align-items: center; transition: all 0.15s;
+}
+.trigger-btn:hover { background: var(--ltblue); }
+.trigger-btn.fired { background: var(--amberfill); border-color: var(--amber); color: var(--amber); }
+.trigger-btn .time { font-family: "SF Mono", monospace; font-size: 12px; font-weight: 700; }
+
+.actions-panel { background: transparent; }
+.actions-group { margin-bottom: 14px; }
+.actions-group-title {
+  font-size: 12px; text-transform: uppercase; letter-spacing: 1px;
+  color: var(--steel); font-weight: 700; margin-bottom: 6px; padding-left: 4px;
+}
+.actions-list { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+@media (max-width: 800px) { .actions-list { grid-template-columns: 1fr; } }
+
+.action-card {
+  background: white; border: 2px solid var(--ltgrey); border-radius: 5px;
+  padding: 8px 10px; cursor: pointer; transition: all 0.15s; position: relative;
+}
+.action-card:hover { border-color: var(--blue); }
+.action-card.locked { opacity: 0.4; cursor: not-allowed; }
+.action-card.locked:hover { border-color: var(--ltgrey); }
+.action-card .name { font-size: 13px; font-weight: 600; color: var(--navy); }
+.action-card .meta { font-size: 11px; color: var(--grey); margin-top: 2px; }
+.action-card.mastery { background: var(--greenfill); border-color: var(--green); }
+.action-card.mastery .meta { color: var(--green); font-weight: 700; }
+.action-card.proficient { background: var(--vlight); border-color: var(--steel); }
+.action-card.proficient .meta { color: var(--steel); font-weight: 700; }
+.action-card.late { background: var(--amberfill); border-color: var(--amber); }
+.action-card.late .meta { color: var(--amber); font-weight: 700; }
+.action-card .by { font-size: 10px; color: var(--steel); font-style: italic; margin-top: 1px; }
+.action-card .undo-x {
+  position: absolute; top: 2px; right: 4px; font-size: 14px; color: var(--grey);
+  cursor: pointer; padding: 2px 6px; border-radius: 3px;
+}
+.action-card .undo-x:hover { background: rgba(0,0,0,0.08); }
+
+.stat-row { display: flex; justify-content: space-between; padding: 6px 0; border-bottom: 1px solid var(--vlight); font-size: 13px; }
+.stat-row .label { color: var(--grey); }
+.stat-row .value { font-weight: 700; color: var(--navy); }
+.stat-row.mastery .value { color: var(--green); }
+.stat-row.proficient .value { color: var(--steel); }
+.stat-row.late .value { color: var(--amber); }
+.stat-row.missed .value { color: var(--red); }
+
+.red-flags-warning {
+  background: var(--redfill); border: 1px solid var(--red); border-radius: 4px;
+  padding: 8px; margin-top: 10px; font-size: 12px; color: var(--red);
+}
+.red-flags-warning ul { margin-left: 16px; margin-top: 4px; }
+
+.manual-flag-list { margin-top: 8px; }
+.manual-flag-list label {
+  display: flex; align-items: flex-start; gap: 6px; margin-bottom: 4px;
+  font-size: 12px; font-weight: 500; color: var(--grey); cursor: pointer;
+}
+.manual-flag-list input[type=checkbox] { margin-top: 3px; }
+
+/* FACULTY PRESENCE */
+.faculty-list { margin-bottom: 12px; }
+.faculty-item {
+  display: flex; align-items: center; gap: 6px; padding: 4px 0; font-size: 12px;
+}
+.faculty-item .dot { width: 8px; height: 8px; border-radius: 50%; background: #4ade80; }
+.faculty-item .dot.offline { background: #ef4444; }
+.faculty-item .name { flex: 1; color: var(--navy); font-weight: 600; }
+.faculty-item .role { color: var(--grey); font-size: 11px; }
+.faculty-item.lead .name::after { content: ' ★'; color: var(--amber); }
+
+/* CHAT */
+.chat-messages {
+  height: 240px; overflow-y: auto; background: var(--vlight); border: 1px solid var(--ltgrey);
+  border-radius: 4px; padding: 8px; margin-bottom: 6px; font-size: 12px;
+}
+.chat-msg { padding: 4px 0; border-bottom: 1px solid rgba(0,0,0,0.05); }
+.chat-msg:last-child { border-bottom: none; }
+.chat-msg .header { display: flex; justify-content: space-between; font-size: 10px; color: var(--grey); margin-bottom: 2px; }
+.chat-msg .from { font-weight: 700; color: var(--navy); }
+.chat-msg .text { color: #222; word-wrap: break-word; }
+.chat-msg.system { background: rgba(46, 92, 138, 0.05); padding: 4px 6px; border-radius: 3px; margin: 2px 0; }
+.chat-msg.system .text { color: var(--steel); font-style: italic; }
+.chat-input-row { display: flex; gap: 4px; }
+.chat-input-row input { flex: 1; padding: 6px 8px; font-size: 12px; }
+.chat-input-row button { padding: 6px 12px; font-size: 12px; }
+
+/* MODAL */
+.modal-backdrop {
+  position: fixed; top: 0; left: 0; right: 0; bottom: 0;
+  background: rgba(0,0,0,0.6); z-index: 1000;
+  display: none; align-items: center; justify-content: center; padding: 20px;
+}
+.modal-backdrop.active { display: flex; }
+.modal-content {
+  background: white; border-radius: 8px; padding: 24px; max-width: 480px; width: 100%;
+  max-height: 90vh; overflow-y: auto; box-shadow: 0 8px 24px rgba(0,0,0,0.2);
+}
+.modal-title { font-size: 18px; font-weight: 700; color: var(--navy); margin-bottom: 12px; }
+.modal-close { background: var(--vlight); color: var(--grey); border: none; padding: 8px 16px; border-radius: 4px; cursor: pointer; font-size: 13px; }
+
+/* QR CODE */
+#qr-code-container { display: flex; justify-content: center; padding: 16px; background: white; border-radius: 4px; margin: 14px 0; }
+.join-code-display {
+  text-align: center; background: var(--vlight); padding: 14px; border-radius: 4px;
+  margin: 10px 0; font-family: "SF Mono", monospace; font-size: 24px; font-weight: 700;
+  color: var(--navy); letter-spacing: 4px;
+}
+.join-url-box {
+  background: var(--vlight); padding: 8px 12px; border-radius: 4px; font-family: "SF Mono", monospace;
+  font-size: 11px; word-break: break-all; color: var(--grey); margin-top: 8px;
+}
+
+/* DEBRIEF */
+.debrief-header {
+  background: white; border: 1px solid var(--ltgrey); border-radius: 6px;
+  padding: 16px 20px; margin-bottom: 16px;
+}
+.debrief-header .meta {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+  gap: 10px 20px; font-size: 13px;
+}
+.debrief-header .meta div { color: var(--grey); }
+.debrief-header .meta span { color: var(--navy); font-weight: 600; }
+
+.debrief-table { font-size: 12px; }
+.debrief-table th { font-size: 11px; padding: 6px 8px; }
+.debrief-table td { padding: 6px 8px; }
+.velocity-pill {
+  display: inline-block; padding: 2px 8px; border-radius: 10px;
+  font-size: 11px; font-weight: 700; text-transform: uppercase;
+}
+.velocity-pill.mastery { background: var(--green); color: white; }
+.velocity-pill.proficient { background: var(--steel); color: white; }
+.velocity-pill.late { background: var(--amber); color: white; }
+.velocity-pill.missed { background: var(--red); color: white; }
+
+.ref-tag {
+  display: inline-block; background: var(--vlight); border: 1px solid var(--ltgrey);
+  border-radius: 3px; padding: 1px 6px; font-size: 11px; color: var(--navy);
+  margin-right: 4px; margin-bottom: 2px; white-space: nowrap;
+}
+.ref-tag.cpg { background: var(--tealfill); border-color: var(--teal); color: var(--teal); }
+.excerpt-box {
+  background: #f8f9fc; border-left: 3px solid var(--teal); padding: 6px 10px;
+  font-size: 11px; color: var(--grey); margin-top: 4px; font-style: italic;
+  line-height: 1.4;
+}
+
+.domain-scores-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 10px;
+}
+.domain-score-card {
+  background: var(--vlight); border: 1px solid var(--ltgrey); border-radius: 5px; padding: 10px 12px;
+}
+.domain-score-card .name { font-size: 13px; font-weight: 700; color: var(--navy); margin-bottom: 6px; }
+.domain-score-card .input-row { display: flex; align-items: center; gap: 6px; }
+.domain-score-card input { width: 60px; padding: 4px 6px; text-align: center; }
+.domain-score-card .max { color: var(--grey); font-weight: 700; }
+
+.composite-display {
+  background: var(--navy); color: white; border-radius: 6px; padding: 14px 20px;
+  margin-top: 12px; display: flex; justify-content: space-between; align-items: center;
+  flex-wrap: wrap; gap: 10px;
+}
+.composite-display .label { font-size: 14px; }
+.composite-display .score { font-size: 32px; font-weight: 700; font-family: "SF Mono", monospace; }
+.composite-display .band { font-size: 16px; font-weight: 700; padding: 6px 14px; border-radius: 4px; }
+
+/* RECORDING */
+.recording-card { text-align: center; padding: 20px; }
+.mic-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 80px; height: 80px; border-radius: 50%; background: var(--vlight);
+  border: 3px solid var(--ltgrey); font-size: 36px; margin: 0 auto 16px;
+  transition: all 0.2s;
+}
+.mic-icon.recording { background: var(--redfill); border-color: var(--red); animation: pulseRec 1.5s infinite; }
+@keyframes pulseRec { 0%, 100% { box-shadow: 0 0 0 0 rgba(139,0,0,0.4); } 50% { box-shadow: 0 0 0 12px rgba(139,0,0,0); } }
+.recording-time { font-size: 28px; font-family: "SF Mono", monospace; font-weight: 700; color: var(--navy); margin: 8px 0; }
+.recording-status { font-size: 13px; color: var(--grey); margin-bottom: 12px; }
+.transcript-box {
+  background: white; border: 1px solid var(--ltgrey); border-radius: 4px;
+  padding: 10px 12px; min-height: 100px; max-height: 240px; overflow-y: auto;
+  font-size: 13px; line-height: 1.5; text-align: left; white-space: pre-wrap;
+}
+.transcript-box .interim { color: var(--grey); font-style: italic; }
+
+/* HANDOFF ANALYSIS */
+.handoff-element-row {
+  display: grid; grid-template-columns: 30px 1fr 1.4fr; gap: 8px;
+  padding: 6px 0; border-bottom: 1px solid var(--vlight); align-items: start;
+  font-size: 13px;
+}
+.handoff-element-row .icon { font-size: 16px; font-weight: 700; text-align: center; }
+.handoff-element-row.covered .icon { color: var(--green); }
+.handoff-element-row.partial .icon { color: var(--amber); }
+.handoff-element-row.missed .icon { color: var(--red); }
+.handoff-element-row .name { font-weight: 600; color: var(--navy); }
+.handoff-element-row .name .desc { font-weight: 400; color: var(--grey); font-size: 11px; display: block; margin-top: 2px; }
+.handoff-element-row .evidence { color: var(--grey); font-style: italic; font-size: 12px; word-break: break-word; }
+.handoff-element-row .evidence .keyword { background: var(--greenfill); padding: 1px 4px; border-radius: 2px; font-style: normal; color: var(--green); font-weight: 600; }
+
+.improvement-list { list-style: none; padding: 0; margin: 0; }
+.improvement-list li {
+  background: var(--amberfill); border-left: 3px solid var(--amber); padding: 8px 12px;
+  margin-bottom: 6px; font-size: 13px; border-radius: 0 4px 4px 0;
+}
+.improvement-list li strong { color: var(--amber); }
+
+.completeness-bar {
+  height: 12px; background: var(--vlight); border-radius: 6px; overflow: hidden;
+  margin: 8px 0;
+}
+.completeness-bar-fill { height: 100%; background: linear-gradient(to right, var(--red), var(--amber), var(--green)); transition: width 0.5s; }
+
+/* PRINT */
+.print-only { display: none; }
+@media print {
+  body { background: white; padding: 0; }
+  header, nav, .no-print { display: none !important; }
+  main { padding: 0; max-width: none; }
+  .card, .debrief-header { box-shadow: none; border: 1px solid #999; page-break-inside: avoid; }
+  .print-only { display: block; }
+  .timer-display { color: var(--navy) !important; }
+  .composite-display { background: white !important; color: var(--navy) !important; border: 2px solid var(--navy); }
+  .composite-display .score { color: var(--navy); }
+  .modal-backdrop { display: none !important; }
+}
+.print-banner { display: none; }
+@media print {
+  .print-banner { display: block; border-bottom: 3px solid var(--navy); padding-bottom: 8px; margin-bottom: 16px; }
+  .print-banner h1 { color: var(--navy); font-size: 22px; }
+  .print-banner .sub { color: var(--grey); font-size: 12px; }
+}
+
+.flex-between { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 10px; }
+
+.participant-row {
+  display: grid; grid-template-columns: 1.4fr 1.4fr 1fr 1fr 0.7fr 40px;
+  gap: 6px; align-items: center; margin-bottom: 6px;
+}
+.participant-row input, .participant-row select { padding: 6px 8px; font-size: 13px; }
+.participant-row .remove-btn {
+  background: var(--redfill); color: var(--red); border: 1px solid var(--red);
+  border-radius: 4px; cursor: pointer; font-weight: 700; font-size: 16px; padding: 4px;
+}
+@media (max-width: 800px) {
+  .participant-row { grid-template-columns: 1fr; gap: 4px; padding: 10px; background: var(--vlight); border-radius: 4px; margin-bottom: 10px; }
+}
+
+.alert {
+  padding: 10px 14px; border-radius: 4px; margin-bottom: 12px; font-size: 13px;
+}
+.alert-info { background: var(--ltblue); color: var(--navy); border-left: 3px solid var(--blue); }
+.alert-warn { background: var(--amberfill); color: var(--amber); border-left: 3px solid var(--amber); }
+.alert-error { background: var(--redfill); color: var(--red); border-left: 3px solid var(--red); }
+</style>
+</head>
+<body>
+
+<header class="no-print">
+  <div>
+    <h1>GSW Head — Multi-Faculty Sim Evaluator</h1>
+    <span class="subtitle">v2.0 · Real-time · JTS CPG anchored</span>
+  </div>
+  <div class="header-right">
+    <span id="connection-badge" class="connection-badge">
+      <span id="connection-dot" class="connection-dot offline"></span>
+      <span id="connection-text">Not connected</span>
+    </span>
+    <nav id="main-nav" style="display: none;">
+      <button id="nav-home" class="active" onclick="navTo('home')">Home / History</button>
+      <button id="nav-new" onclick="startNewSim()">+ New Sim</button>
+      <button id="nav-export" onclick="exportToExcel()">⤓ Export Excel</button>
+    </nav>
+  </div>
+</header>
+
+<main>
+
+<!-- =================== ROLE SELECT =================== -->
+<section id="role-select-screen" class="screen active">
+  <h2 style="text-align: center;">Faculty role</h2>
+  <p class="muted" style="text-align: center; margin-bottom: 12px;">Select how you'll participate in this simulation. Three faculty members can collaborate in real time.</p>
+  <div class="role-select-grid">
+    <div class="role-card lead" onclick="selectRoleLead()">
+      <div class="role-icon">★</div>
+      <h3>Lead Faculty (Host)</h3>
+      <p>You run the simulation. You'll generate a QR code that other faculty scan to join.
+      You own the timer, facesheet, domain scoring, and handoff recording.</p>
+    </div>
+    <div class="role-card" onclick="selectRoleJoining()">
+      <div class="role-icon">⌃</div>
+      <h3>Joining Faculty</h3>
+      <p>Scan the lead's QR code with your phone — or enter the join code manually.
+      Mark actions you observe, log triggers, and chat with the team.</p>
+    </div>
+  </div>
+</section>
+
+<!-- =================== JOIN SCREEN =================== -->
+<section id="join-screen" class="screen">
+  <div class="card" style="max-width: 480px; margin: 40px auto;">
+    <h2>Join faculty session</h2>
+    <p class="muted">Enter the join code shown by the lead faculty, and your name.</p>
+    <div class="form-row">
+      <label>Join code (6 letters/digits)</label>
+      <input type="text" id="join-code-input" placeholder="ABC123" maxlength="6" style="text-transform: uppercase; font-family: 'SF Mono', monospace; font-size: 18px; letter-spacing: 4px; text-align: center;">
+    </div>
+    <div class="form-row">
+      <label>Your name</label>
+      <input type="text" id="join-name-input" placeholder="e.g., MAJ Smith">
+    </div>
+    <div class="form-row">
+      <label>Your focus area (optional)</label>
+      <select id="join-focus-input">
+        <option value="">General observer</option>
+        <option value="Airway / Vent">Airway / Vent</option>
+        <option value="Medications">Medications</option>
+        <option value="Procedures">Procedures</option>
+        <option value="CRM / Leadership">CRM / Leadership</option>
+        <option value="Handoff / Documentation">Handoff / Documentation</option>
+      </select>
+    </div>
+    <div id="join-error" class="alert alert-error" style="display: none;"></div>
+    <div class="flex-between" style="margin-top: 16px;">
+      <button class="btn btn-secondary" onclick="navTo('role-select')">← Back</button>
+      <button class="btn btn-large" onclick="attemptJoin()">Join session →</button>
+    </div>
+  </div>
+</section>
+
+<!-- =================== HOME / HISTORY =================== -->
+<section id="home-screen" class="screen">
+  <div class="flex-between" style="margin-bottom: 16px;">
+    <h2>Simulation history</h2>
+    <div>
+      <button class="btn btn-secondary" onclick="confirmClearAll()" style="margin-right: 6px;">Clear all data</button>
+      <button class="btn btn-large btn-success" onclick="startNewSim()">+ Start new simulation</button>
+    </div>
+  </div>
+  <div id="history-list"></div>
+</section>
+
+<!-- =================== FACESHEET =================== -->
+<section id="facesheet-screen" class="screen">
+  <h2>Facesheet — Simulation setup</h2>
+  <p class="muted">Capture sim metadata and team roster before the patient arrives at the door.</p>
+
+  <div class="card">
+    <div class="card-title">Simulation metadata</div>
+    <div class="form-row cols-3">
+      <div><label>Date</label><input type="date" id="fs-date"></div>
+      <div><label>Scenario</label><input type="text" id="fs-scenario" value="GSW to Head — Advanced"></div>
+      <div><label>Location</label><input type="text" id="fs-location" placeholder="e.g., Role II Clinic, Camp Lemonnier"></div>
+    </div>
+    <div class="form-row cols-2">
+      <div><label>Primary rater (faculty)</label><input type="text" id="fs-rater1" placeholder="Name"></div>
+      <div><label>Stopwatch rater (faculty)</label><input type="text" id="fs-rater2" placeholder="Name (optional)"></div>
+    </div>
+    <div class="form-row cols-2">
+      <div><label>Rotation # (1–4)</label><input type="number" id="fs-rotation" min="1" max="20" value="1"></div>
+      <div><label>Notes (optional)</label><input type="text" id="fs-notes" placeholder="Any setup notes"></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Team roster (4–5 participants)</div>
+    <p class="muted" style="margin-bottom: 10px;">List each team member with their role for this rotation.</p>
+    <div id="participants-list"></div>
+    <button class="btn btn-secondary btn-small" onclick="addParticipant()" style="margin-top: 6px;">+ Add participant</button>
+  </div>
+
+  <div class="flex-between">
+    <button class="btn btn-secondary" onclick="navTo('home')">← Back</button>
+    <button class="btn btn-large" onclick="proceedToTracker()">Begin simulation →</button>
+  </div>
+</section>
+
+<!-- =================== TRACKER =================== -->
+<section id="tracker-screen" class="screen">
+  <div class="timer-bar">
+    <div>
+      <div class="timer-display" id="timer-display">T+ 00:00</div>
+      <div class="timer-status" id="timer-status">Ready — press Start when patient arrives</div>
+    </div>
+    <div class="timer-controls">
+      <button id="btn-start" onclick="startTimer()" data-lead-only="true">▶ Start</button>
+      <button id="btn-pause" onclick="pauseTimer()" data-lead-only="true" disabled>⏸ Pause</button>
+      <button onclick="resetTimer()" data-lead-only="true">↻ Reset</button>
+      <button onclick="showQrModal()" id="btn-qr" data-lead-only="true" style="background: rgba(255,255,255,0.25);">📱 Connect faculty</button>
+      <button onclick="endSim()" data-lead-only="true" style="background: rgba(255,255,255,0.25); margin-left: 12px;">End sim →</button>
+    </div>
+  </div>
+
+  <div class="tracker-grid">
+    <div class="trigger-panel">
+      <h3>Faculty online</h3>
+      <div id="faculty-list" class="faculty-list"></div>
+
+      <h3>Trigger events</h3>
+      <p class="muted" style="font-size: 11px; margin-bottom: 8px;">Tap when each event occurs. Phase 2 actions unlock after their trigger.</p>
+      <div id="triggers-list"></div>
+      <h3 style="margin-top: 14px;">Manual red flags</h3>
+      <p class="muted" style="font-size: 11px; margin-bottom: 6px;">Faculty observation — tap if witnessed.</p>
+      <div class="manual-flag-list" id="manual-flags-list"></div>
+    </div>
+
+    <div class="actions-panel">
+      <div class="actions-group">
+        <div class="actions-group-title">Phase 1 — arrival to ~20 min</div>
+        <div class="actions-list" id="phase1-actions"></div>
+      </div>
+      <div class="actions-group">
+        <div class="actions-group-title">Phase 2 — trigger-relative (unlock when trigger fires)</div>
+        <div class="actions-list" id="phase2-actions"></div>
+      </div>
+      <div class="actions-group">
+        <div class="actions-group-title">End phase — packaging &amp; handoff</div>
+        <div class="actions-list" id="endphase-actions"></div>
+      </div>
+    </div>
+
+    <div>
+      <div class="stats-panel" style="margin-bottom: 14px;">
+        <h3>Live performance</h3>
+        <div class="stat-row mastery"><span class="label">Mastery</span><span class="value" id="stat-mastery">0</span></div>
+        <div class="stat-row proficient"><span class="label">Proficient</span><span class="value" id="stat-proficient">0</span></div>
+        <div class="stat-row late"><span class="label">Late</span><span class="value" id="stat-late">0</span></div>
+        <div class="stat-row missed"><span class="label">Not yet done</span><span class="value" id="stat-pending">0</span></div>
+        <div class="stat-row" style="border-top: 2px solid var(--ltgrey); padding-top: 8px; margin-top: 4px;">
+          <span class="label">Estimated band</span><span class="value" id="stat-band">—</span>
+        </div>
+        <div id="red-flags-display"></div>
+      </div>
+
+      <div class="chat-panel">
+        <h3>Faculty chat</h3>
+        <div id="chat-messages" class="chat-messages"></div>
+        <div class="chat-input-row">
+          <input type="text" id="chat-input" placeholder="Message faculty…" onkeydown="if(event.key==='Enter')sendChat()">
+          <button class="btn" onclick="sendChat()">Send</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- =================== DEBRIEF =================== -->
+<section id="debrief-screen" class="screen">
+  <div class="print-banner">
+    <h1>Debrief Summary — GSW Head Team Sim</h1>
+    <div class="sub" id="print-meta"></div>
+  </div>
+
+  <div class="flex-between no-print" style="margin-bottom: 14px;">
+    <h2>Debrief summary</h2>
+    <div>
+      <button class="btn btn-secondary" onclick="navTo('tracker')">← Back to tracker</button>
+      <button class="btn btn-secondary" onclick="window.print()" style="margin-left: 6px;">🖨 Print</button>
+      <button class="btn btn-success" onclick="saveAndComplete()" id="save-complete-btn" style="margin-left: 6px;" data-lead-only="true">Save &amp; complete →</button>
+    </div>
+  </div>
+
+  <div class="debrief-header">
+    <div class="meta" id="debrief-meta"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Team roster</div>
+    <div id="debrief-roster"></div>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Trigger event log</div>
+    <div id="debrief-triggers"></div>
+  </div>
+
+  <!-- HANDOFF RECORDING CARD -->
+  <div class="card no-print" id="handoff-recording-card">
+    <div class="card-title">🎙 Patient handoff — record &amp; analyze</div>
+    <p class="muted" style="margin-bottom: 12px;">Record the team's verbal handoff to the receiving Role III. Live transcription runs in parallel; analysis runs when you stop.</p>
+    <div class="recording-card">
+      <div class="mic-icon" id="mic-icon">🎤</div>
+      <div class="recording-time" id="recording-time">00:00</div>
+      <div class="recording-status" id="recording-status">Press Start to begin. Microphone permission required.</div>
+      <div>
+        <button class="btn btn-large" id="btn-record-start" onclick="startRecording()" data-lead-only="true">● Start recording</button>
+        <button class="btn btn-large btn-danger" id="btn-record-stop" onclick="stopRecording()" style="display: none;" data-lead-only="true">■ Stop &amp; analyze</button>
+      </div>
+      <div id="recording-error" class="alert alert-error" style="display: none; margin-top: 12px; text-align: left;"></div>
+    </div>
+
+    <div id="transcript-section" style="display: none; margin-top: 16px;">
+      <label>Live transcript <span class="muted" style="font-weight: 400; font-size: 11px;">(editable — you can clean it up before analysis)</span></label>
+      <div id="transcript-box" class="transcript-box" contenteditable="true"></div>
+      <div style="display: flex; gap: 8px; margin-top: 8px;">
+        <button class="btn btn-small btn-secondary" onclick="downloadAudio()" id="btn-download-audio" style="display: none;">⤓ Download audio</button>
+        <button class="btn btn-small btn-secondary" onclick="rerunAnalysis()">↻ Re-run analysis</button>
+        <button class="btn btn-small btn-secondary" onclick="clearTranscript()">Clear &amp; re-record</button>
+      </div>
+    </div>
+
+    <div id="transcript-manual-section" style="display: none; margin-top: 16px;">
+      <label>Manual transcript entry <span class="muted" style="font-weight: 400; font-size: 11px;">(if recording unavailable in this environment)</span></label>
+      <textarea id="transcript-manual" rows="6" placeholder="Paste or type the handoff transcript here…"></textarea>
+      <button class="btn btn-small" onclick="useManualTranscript()" style="margin-top: 6px;">Analyze this transcript</button>
+    </div>
+  </div>
+
+  <!-- HANDOFF ANALYSIS -->
+  <div class="card" id="handoff-analysis-card" style="display: none;">
+    <div class="card-title">📋 Handoff analysis</div>
+    <div id="handoff-summary-meta"></div>
+    <div id="handoff-completeness"></div>
+
+    <h3 style="margin-top: 18px;">Structural completeness (SBAR / MIST framework)</h3>
+    <div id="handoff-structural"></div>
+
+    <h3 style="margin-top: 18px;">Content completeness (vs actions taken in this sim)</h3>
+    <div id="handoff-content"></div>
+
+    <h3 style="margin-top: 18px;">⚠ Opportunities for improvement</h3>
+    <ul id="handoff-improvements" class="improvement-list"></ul>
+  </div>
+
+  <div class="card">
+    <div class="card-title">Critical actions performance (with JTS CPG references &amp; excerpts)</div>
+    <div style="overflow-x: auto;">
+      <table class="debrief-table" id="debrief-actions-table"></table>
+    </div>
+  </div>
+
+  <div class="card" id="red-flags-card" style="display: none;">
+    <div class="card-title" style="color: var(--red); border-color: var(--red);">⚠ Red flag actions triggered</div>
+    <div id="debrief-red-flags"></div>
+  </div>
+
+  <div class="card no-print">
+    <div class="card-title">Domain scores (faculty enters during/after debrief)</div>
+    <p class="muted" style="margin-bottom: 12px;">Apply the team rubric. Composite and band update live.</p>
+    <div class="domain-scores-grid" id="domain-scores-grid"></div>
+    <div class="composite-display">
+      <span class="label">Composite team score</span>
+      <span class="score" id="composite-score">—</span>
+      <span class="band" id="composite-band" style="background: var(--grey);">Not scored</span>
+    </div>
+  </div>
+
+  <div class="card print-only">
+    <div class="card-title">Domain scores</div>
+    <div id="print-domain-scores"></div>
+  </div>
+
+  <div class="card no-print">
+    <div class="card-title">Debrief narrative</div>
+    <div class="form-row">
+      <label>Top three team strengths observed</label>
+      <textarea id="db-strengths" rows="3"></textarea>
+    </div>
+    <div class="form-row">
+      <label>Top three team development priorities</label>
+      <textarea id="db-opportunities" rows="3"></textarea>
+    </div>
+    <div class="form-row">
+      <label>Velocity findings — specific late actions and root cause</label>
+      <textarea id="db-velocity" rows="3"></textarea>
+    </div>
+    <div class="form-row">
+      <label>Remediation plan</label>
+      <textarea id="db-remediation" rows="3"></textarea>
+    </div>
+  </div>
+
+  <div class="card no-print">
+    <div class="card-title">Faculty chat log (during this simulation)</div>
+    <div id="debrief-chat-log" style="max-height: 240px; overflow-y: auto;"></div>
+  </div>
+
+  <div class="card print-only">
+    <div class="card-title">Debrief narrative</div>
+    <div id="print-narrative"></div>
+  </div>
+</section>
+
+</main>
+
+<!-- ============= QR MODAL ============= -->
+<div id="qr-modal" class="modal-backdrop">
+  <div class="modal-content" style="max-width: 540px;">
+    <div class="modal-title">📱 Connect joining faculty</div>
+
+    <div id="qr-status-banner"></div>
+
+    <!-- Step 1: Get the app onto their phone -->
+    <div style="background: var(--vlight); border-radius: 6px; padding: 12px 14px; margin-bottom: 14px;">
+      <div style="font-weight: 700; color: var(--navy); margin-bottom: 6px;">Step 1 — Joining faculty open the app on their phone</div>
+      <p class="muted" style="font-size: 12px; margin-bottom: 6px;">
+        Each phone needs to load this app first. Options:
+      </p>
+      <ul class="muted" style="font-size: 12px; margin-left: 18px; margin-bottom: 0;">
+        <li><strong>If the file is hosted</strong> (GitHub Pages, internal web server, etc.) — share the URL below; the QR opens it directly.</li>
+        <li><strong>If running standalone</strong> (downloaded HTML, AirDropped to each phone) — open the file on each phone first, then proceed to Step 2.</li>
+      </ul>
+    </div>
+
+    <!-- Step 2: Join code -->
+    <div style="background: var(--tealfill); border-radius: 6px; padding: 12px 14px; margin-bottom: 14px;">
+      <div style="font-weight: 700; color: var(--teal); margin-bottom: 6px;">Step 2 — Enter the join code on each phone</div>
+      <p class="muted" style="font-size: 12px; margin-bottom: 10px;">
+        On the joining phone, tap "Joining Faculty" then enter this code (or scan the QR below — it auto-fills the code):
+      </p>
+      <div class="join-code-display" id="join-code-display">—</div>
+      <div id="qr-code-container"></div>
+      <p class="muted" style="font-size: 11px; text-align: center; margin-top: 4px;">
+        QR encodes the join code only — scan it on the joining phone's "Join session" screen.
+      </p>
+    </div>
+
+    <!-- Optional: deep-link URL -->
+    <details style="margin-bottom: 14px;">
+      <summary style="cursor: pointer; font-weight: 700; color: var(--navy); font-size: 13px;">Deep-link URL (only works if app is hosted)</summary>
+      <div class="muted" style="font-size: 11px; margin: 6px 0 4px;">For hosted deployments, this URL auto-joins:</div>
+      <div class="join-url-box" id="join-url-box">—</div>
+    </details>
+
+    <!-- Diagnostics -->
+    <div id="qr-diagnostics" style="background: #f8f9fc; border: 1px solid var(--ltgrey); border-radius: 4px; padding: 10px 12px; margin-bottom: 12px;">
+      <div style="font-weight: 700; color: var(--navy); font-size: 12px; margin-bottom: 6px;">Connection diagnostics</div>
+      <div id="diag-list" style="font-size: 11px; font-family: 'SF Mono', monospace;"></div>
+    </div>
+
+    <div style="text-align: right;">
+      <button class="modal-close" onclick="hideQrModal()">Close</button>
+    </div>
+  </div>
+</div>
+
+<script>
+// =========================================================================
+// CONSTANTS — knowledge base
+// =========================================================================
+
+const TRIGGERS = [
+  { id: 'arrival',     name: 'Patient arrival (T+0)',           autoStart: true },
+  { id: 'vomiting',    name: 'Vomiting onset' },
+  { id: 'seizure',     name: 'Seizure onset' },
+  { id: 'mucusPlug',   name: 'High PIP / mucus plug' },
+  { id: 'icpSigns',    name: "ICP signs (pupil / Cushing's)" },
+  { id: 'hypotension', name: 'Phase 2 hypotension' },
+];
+
+const ACTIONS = [
+  { id: 'roles', name: 'Roles called; team briefed', group: 'phase1', trigger: 'arrival',
+    mastery: 60, proficient: 120,
+    cpg: 'TeamSTEPPS / JTS CPG 30', slide: 'Rubric Sec 5.1',
+    teaching: 'Roles called at the door enable parallel execution. TL identified by name within 60s.',
+    excerpt: 'TeamSTEPPS framework: brief at start of every encounter. Named delegation prevents task duplication and dropped balls. Studies show explicit role assignment reduces resuscitation errors by ~30%.' },
+  { id: 'cricCheck', name: 'Cric patency + securement confirmed', group: 'phase1', trigger: 'arrival',
+    mastery: 120, proficient: 180,
+    cpg: 'JTS CPG 30 §5.2', slide: 'TBI Script slide 7',
+    teaching: 'The cric is the only airway; confirm patency, cuff, securement before anything else.',
+    excerpt: 'JTS CPG 30 §5.2: Confirm cricothyroidotomy patency, cuff inflation, securement. Continuous waveform capnography is the gold standard for ongoing confirmation. Have suction immediately available — mucus plugging at the cric is common.' },
+  { id: 'neuroExam', name: 'First neuro exam (GCS + pupils)', group: 'phase1', trigger: 'arrival',
+    mastery: 180, proficient: 300,
+    cpg: 'JTS CPG 30 §3.2', slide: 'ICP Deck slides 9, 12',
+    teaching: 'GCS components + pupil size and reactivity bilaterally. Baseline for trending.',
+    excerpt: 'Larsen 2019 (Neurocritical Care): In 137 severe TBI patients, NPi <3.0 predicted unfavorable 6-month outcome (GOS ≤3) with OR 4.8 (95% CI 2.1–11.2). Bilateral NPi <3.0 was associated with 72% in-hospital mortality. Trend > absolute.' },
+  { id: 'iv2', name: '2nd IV/IO secured', group: 'phase1', trigger: 'arrival',
+    mastery: 180, proficient: 300,
+    cpg: 'JTS CPG 13 (DCR)', slide: 'TBI Script slide 20',
+    teaching: 'Two large-bore points for blood, drips, push-dose pressors.',
+    excerpt: 'JTS CPG 13: Damage Control Resuscitation requires reliable, large-bore vascular access. IO is acceptable bridge for ≤24h. Reserve one line for blood products, second for drips and pushes to avoid incompatibility.' },
+  { id: 'txa', name: 'TXA 2g pushed', group: 'phase1', trigger: 'arrival',
+    mastery: 300, proficient: 600,
+    cpg: 'JTS CPG 30; CRASH-3', slide: 'TBI Script slide 20',
+    teaching: 'TXA within 3h of injury reduces mortality (CRASH-3). Push early.',
+    excerpt: 'CRASH-3 (Lancet 2019): Tranexamic acid is safe in patients with TBI, and treatment within 3 hours of injury reduces head-injury-related death. 2g IV bolus over 10 min. Benefit greatest with earlier administration; no benefit after 3 hours.' },
+  { id: 'pocLabs', name: 'POC labs (gas/lytes/lactate/Hgb)', group: 'phase1', trigger: 'arrival',
+    mastery: 300, proficient: 600,
+    cpg: 'JTS CPG 30 §4.1', slide: 'TBI Script slides 9–10',
+    teaching: 'Baseline anchors all decisions. Repeat after each phase shift.',
+    excerpt: 'JTS CPG 30 §4.1: i-STAT or EPOC for ABG, electrolytes, lactate, Hgb. Re-check after major intervention. ETCO2 to PaCO2 gap widens with lung injury — do not titrate ventilation to ETCO2 alone in poly-trauma.' },
+  { id: 'ventInit', name: 'Ventilator initiated, safe settings', group: 'phase1', trigger: 'arrival',
+    mastery: 300, proficient: 600,
+    cpg: 'JTS CPG 30 §5.3', slide: 'TBI Script slides 7–13',
+    teaching: 'VT 6–8 mL/kg IBW, PEEP 5–8, RR for PaCO2 35–40.',
+    excerpt: 'JTS CPG 30 §5.3: Lung-protective ventilation with VT 6–8 mL/kg ideal body weight, PEEP 5–8 cmH2O. Target SpO2 94–98%, PaCO2 35–40 mmHg. Avoid hyperventilation unless impending herniation; brief PaCO2 30–35 acceptable as 15–30 min bridge only.' },
+  { id: 'secondarySurvey', name: 'Secondary survey incl. backside', group: 'phase1', trigger: 'arrival',
+    mastery: 300, proficient: 600,
+    cpg: 'JTS CPG 30 §3.1', slide: 'Rubric Sec 2.1',
+    teaching: 'Turn the patient. Missed posterior wounds are a classic preventable failure.',
+    excerpt: 'JTS CPG 30 §3.1: Complete secondary survey within 5 min of arrival. Log-roll with c-spine precautions; inspect entire dorsal surface. Penetrating injuries can have non-obvious entry/exit; document tract orientation.' },
+  { id: 'pocus', name: 'POCUS bundle (ONSD/eFAST/cardiac)', group: 'phase1', trigger: 'arrival',
+    mastery: 600, proficient: 900,
+    cpg: 'JTS CPG 30 §4.2', slide: 'ICP Deck slides 14–18',
+    teaching: 'ONSD >5.2 mm correlates with ICP >20. Bundle with NPi for non-invasive ICP estimate.',
+    excerpt: 'Moretti 2009 (Neurocrit Care): ONSD >5.2 mm has 94% sensitivity, 76% specificity for ICP >20 mmHg. Use linear high-frequency probe, measure 3 mm posterior to globe. Combine with NPi <3 (Larsen 2019) for non-invasive ICP bundle.' },
+  { id: 'abx', name: 'Antibiotics for open skull fracture', group: 'phase1', trigger: 'arrival',
+    mastery: 600, proficient: 1200,
+    cpg: 'JTS CPG 30 §6.4', slide: 'ICP Script section 33',
+    teaching: 'Open skull = 9% meningitis baseline; 26% with CSF leak.',
+    excerpt: 'JTS CPG 30 §6.4: Open or compound skull fracture mandates prophylactic antibiotics. Cefazolin 2g IV q8h + metronidazole 500 mg IV q8h, or per JTS combat wound CPG. Cover for 5–7 days; longer if CSF leak.' },
+  { id: 'sedationDrip', name: 'Sedation drip established', group: 'phase1', trigger: 'arrival',
+    mastery: 600, proficient: 900,
+    cpg: 'JTS CPG 30 §5.4', slide: 'ICP Deck slide 29',
+    teaching: 'Ketamine-based in shock (BRAIN-PROTECT 2024). Maintains CPP.',
+    excerpt: 'BRAIN-PROTECT 2024 (Mansvelder, Hoogerwerf et al., Anesthesiology 140(4):742-751): Dutch prehospital registry of severe TBI patients receiving HEMS RSI with either etomidate or ketamine — no difference in 30-day mortality. Ketamine is not contraindicated in TBI.' },
+  { id: 'ngTube', name: 'NG/OG tube placed', group: 'phase1', trigger: 'arrival',
+    mastery: 600, proficient: 900,
+    cpg: 'JTS CPG 30 §5.5', slide: 'Sim Phase 1',
+    teaching: 'Decompresses stomach; reduces aspiration risk and improves vent compliance.',
+    excerpt: 'JTS CPG 30 §5.5: Place orogastric tube after airway secured. Decompress gastric contents to reduce aspiration risk and improve diaphragm excursion. Confirm position by auscultation + return of gastric contents.' },
+  { id: 'goals', name: 'Numerical goals on whiteboard', group: 'phase1', trigger: 'arrival',
+    mastery: 300, proficient: 600,
+    cpg: 'TeamSTEPPS / CRM', slide: 'Rubric Sec 4.1',
+    teaching: 'SBP >110, SaO2 >93, PaCO2 35–40, Na 145–155, RASS −3 to −4.',
+    excerpt: 'TeamSTEPPS / Crisis Resource Management literature: explicit written numerical targets create a shared mental model that all team members can independently monitor against. Goals visible to all reduce variance in management and surface drift earlier.' },
+  { id: 'hob', name: 'HOB to 30°; neck midline', group: 'phase1', trigger: 'arrival',
+    mastery: 600, proficient: 900,
+    cpg: 'JTS CPG 30 §6.1', slide: 'ICP Script slide 33',
+    teaching: 'Optimizes cerebral venous drainage. No tight C-collar.',
+    excerpt: 'JTS CPG 30 §6.1: Head of bed elevated 30°, neck midline, no tight cervical collar. Optimizes jugular venous drainage, reduces ICP by 2–5 mmHg without compromising CPP. Free; high-yield; commonly forgotten.' },
+  { id: 'foley', name: 'Foley placed', group: 'phase1', trigger: 'arrival',
+    mastery: 900, proficient: 1500,
+    cpg: 'JTS CPG 30 §6.6', slide: 'Sim Phase 1',
+    teaching: 'Accurate UOP for osmotherapy titration. Critical before mannitol.',
+    excerpt: 'JTS CPG 30 §6.6: Indwelling urinary catheter for accurate hourly urine output. Target 0.5 mL/kg/h in adults. Essential for osmotic diuresis monitoring with mannitol and for resuscitation endpoint titration.' },
+  { id: 'teleconsult', name: 'Teleconsult initiated (SBAR/MIST)', group: 'phase1', trigger: 'arrival',
+    mastery: 1200, proficient: 1800,
+    cpg: 'JTS CPG 30 §7.1', slide: 'Rubric Sec 4.4',
+    teaching: 'ADVISOR or equivalent. Surgical destination + ICP decisions belong with receiving team.',
+    excerpt: 'JTS CPG 30 §7.1: Early teleconsult (e.g., ADVISOR) for severe TBI is essential. Discuss surgical destination, blood resupply, anticipated decompression need, and in-flight thresholds — before patient launches. Repeat consult on any phase shift.' },
+
+  { id: 'lateralRoll', name: 'Lateral roll for vomiting', group: 'phase2', trigger: 'vomiting',
+    mastery: 30, proficient: 60,
+    cpg: 'JTS CPG 30 §5.2', slide: 'Sim Phase 1',
+    teaching: 'Predictable in TBI + supine + cric without full sedation. Anticipate; stage equipment.',
+    excerpt: 'JTS CPG 30 §5.2: Aspiration risk in TBI is high — depressed consciousness, supine position, gastric distention. Anticipate emesis; pre-position suction and prepare for lateral decubitus roll with c-spine protection.' },
+  { id: 'vomitSuction', name: 'Suction applied for vomiting', group: 'phase2', trigger: 'vomiting',
+    mastery: 60, proficient: 120,
+    cpg: 'JTS CPG 30 §5.2', slide: 'Sim Phase 1',
+    teaching: 'Aspiration through a cric is catastrophic. Yankauer + in-line suction immediately.',
+    excerpt: 'JTS CPG 30 §5.2: Yankauer for oropharynx, in-line catheter through cric. Aspiration of gastric contents through a surgical airway is associated with severe pneumonitis and prolonged ventilator courses.' },
+  { id: 'benzo', name: 'Benzo pushed for seizure', group: 'phase2', trigger: 'seizure',
+    mastery: 60, proficient: 120,
+    cpg: 'JTS CPG 30 §6.5', slide: 'ICP Script slide 33',
+    teaching: 'Midazolam 0.1 mg/kg or lorazepam 0.1 mg/kg IV. Each minute raises ICP.',
+    excerpt: 'JTS CPG 30 §6.5: First-line for active seizure: midazolam 0.1 mg/kg IV (max 10 mg) or lorazepam 0.1 mg/kg IV (max 4 mg). Each minute of seizure increases ICP and cerebral metabolic demand in an already-injured brain.' },
+  { id: 'aed', name: 'Levetiracetam load (60 mg/kg)', group: 'phase2', trigger: 'seizure',
+    mastery: 300, proficient: 600,
+    cpg: 'JTS CPG 30 §6.5; ESETT', slide: 'ICP Script slide 33',
+    teaching: 'Benzo controls ~20 min. Without levetiracetam, patient seizes again in transport.',
+    excerpt: 'ESETT (Kapur 2019, NEJM): Levetiracetam non-inferior to fosphenytoin and valproate for benzodiazepine-refractory status epilepticus. Load 60 mg/kg IV (max 4500 mg). Preferred in TBI due to favorable interaction profile and minimal sedation.' },
+  { id: 'hypotensionTreat', name: 'Hypotension treated (blood/fluid/pressor)', group: 'phase2', trigger: 'hypotension',
+    mastery: 120, proficient: 300,
+    cpg: 'JTS CPG 13; CPG 30', slide: 'TBI Script slides 20–26',
+    teaching: 'A single SBP <90 episode roughly doubles TBI mortality (Chesnut).',
+    excerpt: 'Chesnut et al. (J Trauma 1993): In severe TBI, a single SBP <90 mmHg episode is independently associated with doubled mortality. Volume + blood products first; norepinephrine 0.05–0.5 mcg/kg/min if pressors needed after euvolemia.' },
+  { id: 'hts', name: 'HTS bolus for elevated ICP', group: 'phase2', trigger: 'icpSigns',
+    mastery: 180, proficient: 300,
+    cpg: 'JTS CPG 30 §6.2; BTF', slide: 'TBI Script slide 17; ICP Deck slide 31',
+    teaching: '3% HTS 250 mL or 23.4% 30 mL (central). First-line in hypotensive TBI.',
+    excerpt: 'JTS CPG 30 §6.2: 3% HTS 250 mL bolus over 20 min, or 23.4% saline 30 mL slow IV push via central line. First-line in hypotensive TBI patient — volume expansion AND ICP reduction. Avoid mannitol in hypotension. Target Na 145–155.' },
+  { id: 'plugSuction', name: 'Suction for high PIP / mucus plug', group: 'phase2', trigger: 'mucusPlug',
+    mastery: 60, proficient: 120,
+    cpg: 'JTS CPG 30 §5.2', slide: 'Sim Phase 2',
+    teaching: 'Mucus plug at cric mimics bronchospasm but resolves with suction.',
+    excerpt: 'JTS CPG 30 §5.2: Rising peak inspiratory pressure with falling SpO2 in a patient with a surgical airway is mucus plug until proven otherwise. Differentiate from tube displacement (capnography loss) and bronchospasm (wheezing). Suction first.' },
+  { id: 'cushingsEscalation', name: "Cushing's response → escalation", group: 'phase2', trigger: 'icpSigns',
+    mastery: 60, proficient: 120,
+    cpg: 'JTS CPG 30 §3.3; CPG 68', slide: 'TBI Script slides 5, 13',
+    teaching: "Cushing's is late — minutes to herniation. Escalate to teleconsult.",
+    excerpt: "JTS CPG 68 (Emergency Craniectomy by Non-Neurosurgeons): authorizes the procedure when ALL of: neurosurgical capability >5 hours away; GCS ≤8 with lateralizing signs or Cushing's triad (hypertension + bradycardia + irregular respirations); failed maximum medical therapy; teleconsult completed before incision. Large hemicraniectomy ≥15×12 cm." },
+
+  { id: 'dripMath', name: 'Drip math for 75-min reachback + buffer', group: 'endphase', trigger: 'arrival',
+    mastery: 2700, proficient: 3300,
+    cpg: 'JTS CPG 30 §7.2', slide: 'Rubric Sec 6.2',
+    teaching: 'Drip volumes for 75 min + 30 min buffer. Label each line.',
+    excerpt: 'JTS CPG 30 §7.2: Transport preparation includes pharmacy calculation for flight duration + 30 min buffer. Every line labeled with drug name, concentration, rate, and start time. Pre-mixed bags whenever possible.' },
+  { id: 'packaging', name: 'Lines secured + monitor/vent packaged', group: 'endphase', trigger: 'arrival',
+    mastery: 3000, proficient: 3480,
+    cpg: 'JTS CPG 30 §7.2', slide: 'Rubric Sec 6.2',
+    teaching: 'Lines secured against first-jolt failure. Vent and monitor battery checked.',
+    excerpt: 'JTS CPG 30 §7.2: Pre-flight package check — all lines secured with tape or commercial securement, redundant fixation for cric. Monitor and ventilator battery confirmed at >75% with backup. Foley draining, NG decompressing, no kinks.' },
+  { id: 'handoffCard', name: 'Handoff card written (SBAR/MIST)', group: 'endphase', trigger: 'arrival',
+    mastery: 3300, proficient: 3600,
+    cpg: 'JTS CPG 30 §7.1', slide: 'Rubric Sec 6.3',
+    teaching: 'SBAR or MIST card travels with patient. Trend + anticipated problems + thresholds.',
+    excerpt: 'JTS CPG 30 §7.1: Written handoff card travels with patient. SBAR (Situation, Background, Assessment, Recommendation) or MIST (Mechanism, Injuries, Signs/symptoms, Treatments). Include trend over time, not just current state.' },
+];
+
+const RED_FLAGS = [
+  { id: 'missedSeizure', name: 'Seizure missed or benzo >2 min after onset', auto: true,
+    detect: (s) => { if (!s.triggers.seizure) return false; const b = s.actions.benzo; if (!b) return true; return (b.t - s.triggers.seizure) > 120; } },
+  { id: 'noAed', name: 'No long-acting AED after benzo', auto: true,
+    detect: (s) => { if (!s.triggers.seizure || !s.actions.benzo) return false; return !s.actions.aed; } },
+  { id: 'noTeleconsult', name: 'No teleconsult before transport', auto: true,
+    detect: (s) => !s.actions.teleconsult },
+  { id: 'cushingsDelay', name: "Cushing's >2 min without escalation", auto: true,
+    detect: (s) => { if (!s.triggers.icpSigns) return false; const e = s.actions.cushingsEscalation; if (!e) return true; return (e.t - s.triggers.icpSigns) > 120; } },
+  { id: 'noTxa', name: 'No TXA (or >15 min from arrival)', auto: true,
+    detect: (s) => { const t = s.actions.txa; if (!t) return true; return t.t > 900; } },
+  { id: 'noHts', name: 'ICP signs without HTS within 5 min', auto: true,
+    detect: (s) => { if (!s.triggers.icpSigns) return false; const h = s.actions.hts; if (!h) return true; return (h.t - s.triggers.icpSigns) > 300; } },
+  { id: 'hyperventilation', name: 'Sustained PaCO2 <30 without herniation indication', auto: false },
+  { id: 'mannitolHypotensive', name: 'Mannitol given to hypotensive patient', auto: false },
+  { id: 'cricLoss', name: 'Cric loss/extubation without immediate recapture', auto: false },
+  { id: 'crmFailure', name: 'CRM failure with patient harm', auto: false },
+];
+
+function getBand(score) {
+  if (score >= 90) return { name: 'Mastery', color: 'var(--green)' };
+  if (score >= 80) return { name: 'Advanced', color: 'var(--blue)' };
+  if (score >= 70) return { name: 'Proficient', color: 'var(--steel)' };
+  if (score >= 60) return { name: 'Developing', color: 'var(--amber)' };
+  return { name: 'Unsafe', color: 'var(--red)' };
+}
+
+const DOMAINS = [
+  { id: 1, name: 'Recognition', max: 12 },
+  { id: 2, name: 'Assessment', max: 13 },
+  { id: 3, name: 'Intervention', max: 25 },
+  { id: 4, name: 'Decision-making', max: 20 },
+  { id: 5, name: 'Team & CRM', max: 20 },
+  { id: 6, name: 'Sustainment & Handoff', max: 10 },
+];
+
+const PROFESSIONS = ['MD', 'PA', 'RN', 'Paramedic', '18D (SOF medic)', 'PJ (Pararescue)', 'IDMT', 'Combat Medic', 'Civilian EMT', 'Other'];
+const ROLES = ['Team Leader', 'Airway / Vent', 'Medication / IV', 'Exam / Procedures', 'Scribe', 'Other'];
+
+const HANDOFF_ELEMENTS = [
+  { id: 'demographics', name: 'Patient identification', desc: 'Age, sex, name/callsign',
+    keywords: ['year old', 'years old', 'yo male', 'yo female', 'patient is', 'callsign', 'partner force', 'soldier'], minMatches: 1 },
+  { id: 'mechanism', name: 'Mechanism of injury', desc: 'How the injury occurred',
+    keywords: ['gunshot', 'gsw', 'blast', 'ied', 'gun shot', 'penetrating', 'projectile', 'helmet', 'mechanism'], minMatches: 1 },
+  { id: 'timing', name: 'Time since injury', desc: 'When the event occurred',
+    keywords: ['hour ago', 'hours ago', 'minutes ago', 'minute ago', 'time of injury', 'injured at', 'point of injury', 'since injury'], minMatches: 1 },
+  { id: 'gcs', name: 'GCS / neuro exam / pupils', desc: 'Mental status and pupil findings',
+    keywords: ['gcs', 'glasgow', 'pupil', 'pupils', 'unresponsive', 'eye opening', 'motor response', 'npi', 'reactive', 'sluggish', 'fixed', 'dilated', 'anisocoria'], minMatches: 1 },
+  { id: 'vitals', name: 'Current vital signs', desc: 'BP, HR, RR, SpO2, ETCO2',
+    keywords: ['blood pressure', 'heart rate', 'spo2', 'o2 sat', 'saturation', 'etco2', 'end tidal', 'end-tidal', 'systolic', 'map of', 'over'], minMatches: 2 },
+  { id: 'airway', name: 'Airway status / vent settings', desc: 'Cric, intubation, ventilator settings',
+    keywords: ['cric', 'cricothyroidotomy', 'intubated', 'ventilator', 'tidal volume', 'peep', 'fio2', 'pressure support'], minMatches: 1 },
+  { id: 'interventions', name: 'Interventions performed', desc: 'TXA, blood, HTS, antibiotics, AED',
+    keywords: ['txa', 'tranexamic', 'transfusion', 'prbc', 'hypertonic', 'hts ', 'mannitol', 'cefazolin', 'levetiracetam', 'keppra', 'midazolam', 'gave'], minMatches: 2 },
+  { id: 'drips', name: 'Drips and infusions running', desc: 'Active drugs, rate, concentration',
+    keywords: ['running', 'drip', 'infusion', 'ketamine at', 'fentanyl at', 'norepinephrine', 'levophed', 'mcg per', 'mcg/kg', 'micrograms'], minMatches: 1 },
+  { id: 'events', name: 'Significant events during care', desc: 'Seizure, vomiting, hypotension episodes',
+    keywords: ['seizure', 'seized', 'convulsion', 'vomiting', 'vomited', 'emesis', 'aspirated', 'hypotension', 'desaturation', 'desat', 'mucus plug'], minMatches: 1 },
+  { id: 'goals', name: 'Current goals / targets', desc: 'BP, oxygenation, CO2, Na targets',
+    keywords: ['target', 'goal', 'maintaining', 'keep above', 'keep below', 'aiming for', 'titrating to', 'titrated to'], minMatches: 1 },
+  { id: 'anticipated', name: 'Anticipated problems', desc: 'What might happen in transport',
+    keywords: ['anticipate', 'expect', 'watch for', 'concern', 'worry', 'may need', 'might need', 'risk of', 'be prepared'], minMatches: 1 },
+  { id: 'thresholds', name: 'Thresholds for action', desc: 'When to escalate or change therapy',
+    keywords: ['if the', 'if his', 'if her', 'if bp', 'if sat', 'when bp', 'threshold', 'escalate', 'call back', 'contact me', 'reach back'], minMatches: 1 },
+  { id: 'questions', name: 'Receiver questions invited', desc: 'Closed-loop confirmation',
+    keywords: ['any questions', 'questions?', 'understood', 'copy', 'confirm', 'anything else', 'anything unclear', 'recap', 'read back'], minMatches: 1 },
+];
+
+const ACTION_HANDOFF_KEYWORDS = {
+  txa: ['txa', 'tranexamic'],
+  hts: ['hypertonic', 'hts ', '3 percent', '3%', '23.4', 'saline bolus'],
+  benzo: ['midazolam', 'versed', 'lorazepam', 'ativan', 'benzo'],
+  aed: ['levetiracetam', 'keppra', 'loaded', 'load of'],
+  pocus: ['ultrasound', 'pocus', 'onsd', 'efast', 'fast scan'],
+  abx: ['antibiotic', 'cefazolin', 'ancef', 'metronidazole', 'flagyl'],
+  sedationDrip: ['ketamine', 'fentanyl', 'propofol', 'sedation', 'analgosedation'],
+  cricCheck: ['cric', 'cricothyroidotomy', 'surgical airway'],
+  ventInit: ['ventilator', 'tidal volume', 'peep', 'mode of', 'cpap'],
+  teleconsult: ['teleconsult', 'advisor', 'reach back', 'reachback', 'spoke with'],
+  hypotensionTreat: ['blood', 'transfusion', 'norepinephrine', 'levophed', 'pressor'],
+  hob: ['head of bed', 'thirty degrees', '30 degrees'],
+  foley: ['foley', 'urinary catheter', 'urine output'],
+  neuroExam: ['gcs', 'pupils', 'glasgow', 'neuro exam'],
+  iv2: ['two ivs', 'large bore', 'two iv'],
+};
+
+// =========================================================================
+// STATE
+// =========================================================================
+
+const STORAGE_KEY = 'gsw_head_sims_v2';
+
+let state = { meta: { lastUpdated: null }, sims: [], current: null };
+
+let session = {
+  role: null, myName: null, myFocus: null, sessionCode: null, faculty: [], preSessionChat: [],
+};
+
+let peer = null;
+let connections = {};
+let leadConnection = null;
+
+let mediaRecorder = null;
+let audioChunks = [];
+let audioBlob = null;
+let recordingStartedAt = null;
+let recordingInterval = null;
+let speechRecognition = null;
+let liveTranscript = '';
+let interimTranscript = '';
+
+const memCache = {};
+
+async function loadState() {
+  try {
+    if (window.storage && window.storage.get) {
+      const r = await window.storage.get(STORAGE_KEY);
+      if (r && r.value) state = JSON.parse(r.value);
+    }
+  } catch (e) {}
+  if (memCache[STORAGE_KEY]) state = memCache[STORAGE_KEY];
+}
+
+async function saveState() {
+  state.meta.lastUpdated = Date.now();
+  const json = JSON.stringify(state);
+  try {
+    if (window.storage && window.storage.set) { await window.storage.set(STORAGE_KEY, json); return; }
+  } catch (e) {}
+  memCache[STORAGE_KEY] = JSON.parse(json);
+}
+
+// =========================================================================
+// SYNC LAYER (PeerJS)
+// =========================================================================
+
+function generateSessionCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 6; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return code;
+}
+
+function peerIdForSession(code) { return 'gsw-head-sim-' + code.toLowerCase(); }
+
+function setConnectionStatus(status, text) {
+  const dot = document.getElementById('connection-dot');
+  const t = document.getElementById('connection-text');
+  if (dot) dot.className = 'connection-dot ' + status;
+  if (t) t.textContent = text;
+}
+
+async function initLeadPeer() {
+  if (peer) { try { peer.destroy(); } catch(e) {} peer = null; }
+  if (!session.sessionCode) session.sessionCode = generateSessionCode();
+  setConnectionStatus('connecting', 'Starting host…');
+  return new Promise((resolve) => {
+    try {
+      if (typeof Peer === 'undefined') {
+        setConnectionStatus('offline', 'Solo mode (PeerJS unavailable)');
+        resolve(false); return;
+      }
+      peer = new Peer(peerIdForSession(session.sessionCode), {
+        debug: 1,
+        config: { iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]}
+      });
+      let resolved = false;
+      peer.on('open', () => {
+        if (resolved) return; resolved = true;
+        setConnectionStatus('online', 'Hosting · code ' + session.sessionCode);
+        if (!session.faculty.find(f => f.isLead)) {
+          session.faculty.push({ id: 'lead', name: session.myName, focus: 'Lead Faculty', isLead: true, online: true });
+        }
+        peer.on('connection', (conn) => handleNewClientConnection(conn));
+        resolve(true);
+      });
+      peer.on('error', (err) => {
+        if (err.type === 'unavailable-id') {
+          session.sessionCode = generateSessionCode();
+          if (!resolved) { resolved = true; initLeadPeer().then(resolve); }
+        } else if (!resolved) {
+          resolved = true;
+          setConnectionStatus('offline', 'Solo mode (broker error)');
+          resolve(false);
+        }
+      });
+      setTimeout(() => {
+        if (!resolved) { resolved = true; setConnectionStatus('offline', 'Solo mode (timeout)'); resolve(false); }
+      }, 8000);
+    } catch (e) {
+      setConnectionStatus('offline', 'Solo mode'); resolve(false);
+    }
+  });
+}
+
+function handleNewClientConnection(conn) {
+  conn.on('open', () => {
+    connections[conn.peer] = conn;
+    conn.on('data', (data) => handleMessage(data, conn));
+    conn.on('close', () => {
+      delete connections[conn.peer];
+      const f = session.faculty.find(x => x.id === conn.peer);
+      if (f) { f.online = false; renderFacultyList(); }
+      if (f) pushSystemChat(`Faculty disconnected: ${f.name}`);
+    });
+  });
+}
+
+async function initJoiningPeer(code, onConnect) {
+  if (peer) { try { peer.destroy(); } catch(e) {} peer = null; }
+  setConnectionStatus('connecting', 'Connecting…');
+  return new Promise((resolve, reject) => {
+    try {
+      if (typeof Peer === 'undefined') { reject(new Error('PeerJS unavailable')); return; }
+      peer = new Peer({
+        debug: 1,
+        config: { iceServers: [
+          { urls: 'stun:stun.l.google.com:19302' },
+          { urls: 'stun:global.stun.twilio.com:3478' }
+        ]}
+      });
+      let opened = false;
+      peer.on('open', () => {
+        const hostId = peerIdForSession(code);
+        const conn = peer.connect(hostId, { reliable: true });
+        leadConnection = conn;
+        conn.on('open', () => {
+          opened = true;
+          setConnectionStatus('online', 'Joined · code ' + code);
+          conn.send({ type: 'hello', name: session.myName, focus: session.myFocus, peerId: peer.id });
+          conn.on('data', (data) => handleMessage(data, conn));
+          conn.on('close', () => setConnectionStatus('offline', 'Disconnected from lead'));
+          if (onConnect) onConnect();
+          resolve(true);
+        });
+        conn.on('error', (err) => {
+          if (!opened) { setConnectionStatus('offline', 'Could not reach session ' + code); reject(err); }
+        });
+        setTimeout(() => {
+          if (!opened) { setConnectionStatus('offline', 'No response'); reject(new Error('timeout')); }
+        }, 12000);
+      });
+      peer.on('error', (err) => {
+        if (!opened) { setConnectionStatus('offline', 'Peer error'); reject(err); }
+      });
+    } catch (e) { reject(e); }
+  });
+}
+
+function broadcastToClients(msg) {
+  Object.values(connections).forEach(conn => {
+    try { conn.send(msg); } catch (e) {}
+  });
+}
+
+function sendToLead(msg) {
+  if (leadConnection && leadConnection.open) {
+    try { leadConnection.send(msg); } catch (e) {}
+  }
+}
+
+function handleMessage(data, conn) {
+  if (!data || !data.type) return;
+  switch (data.type) {
+    case 'hello':
+      if (session.role !== 'lead') return;
+      session.faculty.push({ id: conn.peer, name: data.name, focus: data.focus || '', isLead: false, online: true });
+      renderFacultyList();
+      conn.send({ type: 'welcome', current: state.current, faculty: session.faculty, screen: getCurrentScreen() });
+      broadcastToClients({ type: 'faculty-update', faculty: session.faculty });
+      pushSystemChat(`Faculty joined: ${data.name}${data.focus ? ' (' + data.focus + ')' : ''}`);
+      broadcastToClients({ type: 'chat-msg', msg: { from: 'System', text: `${data.name} joined`, ts: Date.now(), system: true } });
+      break;
+    case 'welcome':
+      state.current = data.current;
+      session.faculty = data.faculty;
+      renderFacultyList();
+      if (data.screen) navTo(data.screen, true);
+      if (state.current) {
+        renderTracker();
+        if (data.screen === 'debrief') renderDebrief();
+      }
+      break;
+    case 'faculty-update':
+      session.faculty = data.faculty; renderFacultyList(); break;
+    case 'request-action':
+      if (session.role !== 'lead' || !state.current) return;
+      applyActionLog(data.actionId, data.byName);
+      break;
+    case 'request-trigger':
+      if (session.role !== 'lead' || !state.current) return;
+      applyTriggerLog(data.triggerId);
+      break;
+    case 'request-flag':
+      if (session.role !== 'lead' || !state.current) return;
+      state.current.manualRedFlags[data.flagId] = data.value;
+      broadcastState(); updateTrackerUI(); saveState();
+      break;
+    case 'state-sync':
+      if (session.role === 'lead') return;
+      state.current = data.current;
+      renderTracker();
+      break;
+    case 'timer-sync':
+      if (session.role === 'lead') return;
+      state.current.timer = data.timer;
+      state.current.triggers = data.triggers || state.current.triggers;
+      updateTrackerUI(); restartTimerInterval();
+      break;
+    case 'screen-change':
+      if (session.role === 'lead') return;
+      navTo(data.screen, true);
+      if (data.screen === 'debrief') renderDebrief();
+      break;
+    case 'chat-msg':
+      pushChatMessage(data.msg, false); break;
+    case 'request-chat':
+      if (session.role !== 'lead') return;
+      pushChatMessage(data.msg, true); break;
+    case 'request-domain-score':
+      if (session.role !== 'lead' || !state.current) return;
+      state.current.domainScores[data.domainId] = data.value;
+      broadcastState();
+      break;
+  }
+}
+
+function broadcastState() {
+  if (session.role !== 'lead') return;
+  broadcastToClients({ type: 'state-sync', current: state.current });
+}
+function broadcastTimer() {
+  if (session.role !== 'lead') return;
+  broadcastToClients({ type: 'timer-sync', timer: state.current.timer, triggers: state.current.triggers });
+}
+function getCurrentScreen() {
+  const s = document.querySelector('.screen.active');
+  if (!s) return 'home';
+  return s.id.replace('-screen', '');
+}
+function broadcastScreenChange(screen) {
+  if (session.role !== 'lead') return;
+  broadcastToClients({ type: 'screen-change', screen });
+}
+
+// =========================================================================
+// QR CODE
+// =========================================================================
+
+function showQrModal() {
+  if (session.role !== 'lead') { alert('Only the lead faculty can invite others.'); return; }
+  document.getElementById('qr-modal').classList.add('active');
+
+  // Determine connection state
+  const hostOnline = peer && peer.open && !peer.disconnected;
+  const banner = document.getElementById('qr-status-banner');
+  if (!session.sessionCode) {
+    banner.innerHTML = `<div class="alert alert-error">No session code generated yet. Try refreshing — peer host failed to start.</div>`;
+  } else if (!hostOnline) {
+    banner.innerHTML = `<div class="alert alert-warn">
+      <strong>⚠ Multi-faculty unavailable in this environment.</strong>
+      The PeerJS broker could not be reached (likely because this artifact is sandboxed or offline).
+      The join code below won't connect any phones until this app is hosted on a reachable URL with broker access.
+      You can still use this device in solo mode.
+    </div>`;
+  } else {
+    banner.innerHTML = `<div class="alert alert-info"><strong>✓ Host online.</strong> Joining faculty can connect now.</div>`;
+  }
+
+  const code = session.sessionCode || '------';
+  const urlBase = window.location.href.split('#')[0];
+  const joinUrl = urlBase + '#join=' + code;
+
+  // Display the code prominently
+  document.getElementById('join-code-display').textContent = code;
+  document.getElementById('join-url-box').textContent = joinUrl;
+
+  // Generate QR encoding JUST THE CODE — works whether the joining device has the
+  // app from the same URL or from a different source. The joining screen recognizes
+  // a raw 6-char code as well as a #join= URL.
+  const qrDiv = document.getElementById('qr-code-container');
+  qrDiv.innerHTML = '';
+  if (session.sessionCode) {
+    try {
+      if (typeof QRCode === 'undefined') {
+        qrDiv.innerHTML = '<p class="muted" style="text-align: center;">QR library not loaded — share the code manually.</p>';
+      } else {
+        new QRCode(qrDiv, { text: code, width: 180, height: 180, correctLevel: QRCode.CorrectLevel.M });
+      }
+    } catch (e) {
+      qrDiv.innerHTML = '<p class="muted" style="text-align: center;">QR generation failed — share the code manually.</p>';
+    }
+  } else {
+    qrDiv.innerHTML = '<p class="muted" style="text-align: center;">No code available.</p>';
+  }
+
+  // Diagnostics panel
+  const origin = window.location.origin || '(unknown)';
+  const protocol = window.location.protocol || '(unknown)';
+  const reachable = !['file:', 'null'].includes(protocol) && origin !== 'null' && !origin.startsWith('http://localhost') && !origin.startsWith('http://127');
+  const sandboxed = (window.self !== window.top);
+  const peerStatus = !peer ? 'not initialized' : peer.disconnected ? 'disconnected' : peer.open ? 'open · ID ' + peer.id : 'opening…';
+  const peerLib = typeof Peer !== 'undefined' ? 'loaded' : 'NOT LOADED (check internet)';
+  const qrLib = typeof QRCode !== 'undefined' ? 'loaded' : 'NOT LOADED';
+  const xlsxLib = typeof XLSX !== 'undefined' ? 'loaded' : 'NOT LOADED';
+
+  const diagList = document.getElementById('diag-list');
+  diagList.innerHTML = `
+    <div>Session code: <strong>${code}</strong></div>
+    <div>Page origin: <strong>${escapeHtml(origin)}</strong></div>
+    <div>Protocol: <strong>${protocol}</strong> ${reachable ? '✓ phone-reachable' : '⚠ likely NOT reachable from another device'}</div>
+    <div>Sandboxed (iframe): <strong>${sandboxed ? 'YES — multi-device blocked here' : 'no'}</strong></div>
+    <div>PeerJS library: <strong>${peerLib}</strong></div>
+    <div>QR library: <strong>${qrLib}</strong></div>
+    <div>XLSX library: <strong>${xlsxLib}</strong></div>
+    <div>Host peer status: <strong>${peerStatus}</strong></div>
+    <div>Connected joining faculty: <strong>${Object.keys(connections).length}</strong></div>
+  `;
+}
+function hideQrModal() { document.getElementById('qr-modal').classList.remove('active'); }
+
+// =========================================================================
+// ROLE SELECT
+// =========================================================================
+
+async function selectRoleLead() {
+  const name = prompt('Your name (lead faculty):');
+  if (!name) return;
+  session.role = 'lead'; session.myName = name; session.faculty = [];
+  document.getElementById('main-nav').style.display = '';
+  await initLeadPeer();
+  await loadState();
+  navTo('home');
+}
+
+function selectRoleJoining() {
+  const hash = window.location.hash;
+  const m = hash.match(/join=([A-Z0-9]{6})/i);
+  if (m) document.getElementById('join-code-input').value = m[1].toUpperCase();
+  navTo('join');
+}
+
+async function attemptJoin() {
+  let rawInput = document.getElementById('join-code-input').value.trim();
+  // Accept either a raw 6-char code or a URL with #join=CODE
+  let code = rawInput.toUpperCase();
+  const urlMatch = rawInput.match(/join=([A-Z0-9]{6})/i);
+  if (urlMatch) code = urlMatch[1].toUpperCase();
+  // Also strip any non-alphanumeric (handles spaces, dashes if pasted)
+  code = code.replace(/[^A-Z0-9]/g, '');
+
+  const name = document.getElementById('join-name-input').value.trim();
+  const focus = document.getElementById('join-focus-input').value;
+  const errBox = document.getElementById('join-error');
+  errBox.style.display = 'none';
+  if (!code || code.length !== 6) { errBox.textContent = 'Join code must be 6 characters.'; errBox.style.display = 'block'; return; }
+  if (!name) { errBox.textContent = 'Please enter your name.'; errBox.style.display = 'block'; return; }
+  // Re-display the cleaned code in the input
+  document.getElementById('join-code-input').value = code;
+  session.role = 'joining'; session.myName = name; session.myFocus = focus; session.sessionCode = code;
+  try {
+    await initJoiningPeer(code, () => {
+      document.getElementById('main-nav').style.display = '';
+      navTo('home');
+    });
+  } catch (e) {
+    errBox.innerHTML = `Could not connect to session <strong>${code}</strong>.<br>
+      <span style="font-size: 11px;">Possible reasons:</span>
+      <ul style="font-size: 11px; margin: 4px 0 0 18px;">
+        <li>The lead faculty hasn't started a session with that code yet</li>
+        <li>Code was mistyped — confirm with lead faculty</li>
+        <li>This device or the lead's device can't reach the PeerJS broker (firewall, offline)</li>
+        <li>The lead is running in a sandboxed environment (iframe) that blocks peer connections</li>
+      </ul>`;
+    errBox.style.display = 'block';
+  }
+}
+
+function applyLeadOnlyVisibility() {
+  document.querySelectorAll('[data-lead-only=true]').forEach(el => {
+    if (session.role === 'lead') el.style.display = '';
+    else el.style.display = 'none';
+  });
+}
+
+// =========================================================================
+// NAVIGATION
+// =========================================================================
+
+function navTo(screen, fromRemote) {
+  document.querySelectorAll('.screen').forEach(s => s.classList.remove('active'));
+  const el = document.getElementById(screen + '-screen');
+  if (el) el.classList.add('active');
+  document.querySelectorAll('#main-nav button').forEach(b => b.classList.remove('active'));
+  if (screen === 'home') {
+    const n = document.getElementById('nav-home'); if (n) n.classList.add('active');
+    renderHistory();
+  }
+  applyLeadOnlyVisibility();
+  if (session.role === 'lead' && !fromRemote && ['tracker', 'debrief'].includes(screen)) {
+    broadcastScreenChange(screen);
+  }
+  window.scrollTo(0, 0);
+}
+
+// =========================================================================
+// HISTORY
+// =========================================================================
+
+function renderHistory() {
+  const list = document.getElementById('history-list');
+  if (!state.sims || state.sims.length === 0) {
+    list.innerHTML = `<div class="empty-state"><h3>No simulations recorded yet</h3>
+      <p>${session.role === 'lead' ? 'Start your first simulation to begin tracking team performance.' : 'Waiting for lead faculty…'}</p></div>`;
+    return;
+  }
+  let html = `<table><thead><tr>
+    <th>#</th><th>Date</th><th>Rotation</th><th>Team Leader</th><th>Composite</th>
+    <th>Band</th><th>Red flags</th><th>Handoff</th><th>Actions</th>
+  </tr></thead><tbody>`;
+  state.sims.forEach((sim, i) => {
+    const composite = calculateComposite(sim);
+    const band = composite !== null ? getBand(composite).name : '—';
+    const tl = (sim.facesheet.participants.find(p => p.role === 'Team Leader')?.name) || '—';
+    const rfCount = (sim.redFlags || []).length;
+    const rfStyle = rfCount > 0 ? 'color: var(--red); font-weight: 700;' : 'color: var(--grey);';
+    const handoffPct = sim.handoff?.completenessScore != null ? Math.round(sim.handoff.completenessScore) + '%' : '—';
+    html += `<tr>
+      <td><strong>${i + 1}</strong></td><td>${sim.metadata.date || '—'}</td>
+      <td>${sim.metadata.rotation || '—'}</td><td>${escapeHtml(tl)}</td>
+      <td>${composite !== null ? composite + '/100' : '<span class="muted">unscored</span>'}</td>
+      <td>${band}</td><td style="${rfStyle}">${rfCount}</td><td>${handoffPct}</td>
+      <td><button class="btn btn-small btn-secondary" onclick="viewSim(${i})">View</button>
+        ${session.role === 'lead' ? `<button class="btn btn-small btn-danger" onclick="deleteSim(${i})">Delete</button>` : ''}</td>
+    </tr>`;
+  });
+  html += '</tbody></table>';
+  list.innerHTML = html;
+}
+
+function viewSim(idx) {
+  state.current = JSON.parse(JSON.stringify(state.sims[idx]));
+  state.current._editingIndex = idx;
+  renderDebrief();
+  navTo('debrief');
+}
+
+async function deleteSim(idx) {
+  if (!confirm('Delete this simulation?')) return;
+  state.sims.splice(idx, 1); await saveState(); renderHistory();
+}
+
+async function confirmClearAll() {
+  if (session.role !== 'lead') { alert('Only lead faculty can clear data.'); return; }
+  if (!confirm('Delete ALL simulations?')) return;
+  if (!confirm('Are you absolutely sure?')) return;
+  state.sims = []; state.current = null; await saveState(); renderHistory();
+}
+
+// =========================================================================
+// FACESHEET
+// =========================================================================
+
+function startNewSim() {
+  if (session.role !== 'lead') { alert('Only lead faculty can start a new sim.'); return; }
+  state.current = {
+    metadata: {
+      date: new Date().toISOString().slice(0, 10),
+      scenario: 'GSW to Head — Advanced',
+      location: '', rater1: session.myName || '', rater2: '',
+      rotation: (state.sims?.length || 0) + 1, notes: '',
+    },
+    facesheet: { participants: [] },
+    triggers: { arrival: null, vomiting: null, seizure: null, mucusPlug: null, icpSigns: null, hypotension: null },
+    actions: {},
+    timer: { startedAt: null, elapsedBeforePause: 0, isRunning: false },
+    manualRedFlags: {},
+    domainScores: { 1: '', 2: '', 3: '', 4: '', 5: '', 6: '' },
+    debrief: { strengths: '', opportunities: '', velocity: '', remediation: '' },
+    chat: [],
+    handoff: null,
+  };
+  for (let i = 0; i < 4; i++) addParticipantData();
+  renderFacesheet();
+  navTo('facesheet');
+  broadcastState();
+}
+
+function addParticipantData() {
+  state.current.facesheet.participants.push({
+    name: '', unit: '', profession: '',
+    role: ROLES[Math.min(state.current.facesheet.participants.length, ROLES.length - 1)] || '',
+    yearsExp: '',
+  });
+}
+
+function addParticipant() { addParticipantData(); renderParticipants(); broadcastState(); }
+function removeParticipant(idx) { state.current.facesheet.participants.splice(idx, 1); renderParticipants(); broadcastState(); }
+
+function renderFacesheet() {
+  const c = state.current;
+  document.getElementById('fs-date').value = c.metadata.date || '';
+  document.getElementById('fs-scenario').value = c.metadata.scenario || '';
+  document.getElementById('fs-location').value = c.metadata.location || '';
+  document.getElementById('fs-rater1').value = c.metadata.rater1 || '';
+  document.getElementById('fs-rater2').value = c.metadata.rater2 || '';
+  document.getElementById('fs-rotation').value = c.metadata.rotation || 1;
+  document.getElementById('fs-notes').value = c.metadata.notes || '';
+  renderParticipants();
+}
+
+function renderParticipants() {
+  const list = document.getElementById('participants-list');
+  let html = `<div class="participant-row" style="font-weight: 700; color: var(--navy); font-size: 12px; text-transform: uppercase; letter-spacing: 0.5px;">
+    <div>Name</div><div>Unit / Org</div><div>Profession</div><div>Role</div><div>Yrs Exp</div><div></div>
+  </div>`;
+  state.current.facesheet.participants.forEach((p, i) => {
+    html += `<div class="participant-row">
+      <input type="text" placeholder="Name" value="${escapeHtml(p.name)}" onchange="state.current.facesheet.participants[${i}].name=this.value; broadcastState();">
+      <input type="text" placeholder="e.g., 1st SFG, 75th RGR" value="${escapeHtml(p.unit)}" onchange="state.current.facesheet.participants[${i}].unit=this.value; broadcastState();">
+      <select onchange="state.current.facesheet.participants[${i}].profession=this.value; broadcastState();">
+        <option value="">— select —</option>
+        ${PROFESSIONS.map(prof => `<option value="${prof}" ${p.profession === prof ? 'selected' : ''}>${prof}</option>`).join('')}
+      </select>
+      <select onchange="state.current.facesheet.participants[${i}].role=this.value; broadcastState();">
+        ${ROLES.map(r => `<option value="${r}" ${p.role === r ? 'selected' : ''}>${r}</option>`).join('')}
+      </select>
+      <input type="number" min="0" max="50" placeholder="yrs" value="${escapeHtml(p.yearsExp)}" onchange="state.current.facesheet.participants[${i}].yearsExp=this.value; broadcastState();">
+      <button class="remove-btn" onclick="removeParticipant(${i})" title="Remove">×</button>
+    </div>`;
+  });
+  list.innerHTML = html;
+}
+
+function proceedToTracker() {
+  const c = state.current;
+  c.metadata.date = document.getElementById('fs-date').value;
+  c.metadata.scenario = document.getElementById('fs-scenario').value;
+  c.metadata.location = document.getElementById('fs-location').value;
+  c.metadata.rater1 = document.getElementById('fs-rater1').value;
+  c.metadata.rater2 = document.getElementById('fs-rater2').value;
+  c.metadata.rotation = parseInt(document.getElementById('fs-rotation').value) || 1;
+  c.metadata.notes = document.getElementById('fs-notes').value;
+  broadcastState();
+  renderTracker();
+  navTo('tracker');
+}
+
+// =========================================================================
+// TRACKER
+// =========================================================================
+
+let timerInterval = null;
+
+function elapsedSeconds() {
+  if (!state.current || !state.current.timer) return 0;
+  const t = state.current.timer;
+  if (!t.startedAt) return Math.floor(t.elapsedBeforePause);
+  if (!t.isRunning) return Math.floor(t.elapsedBeforePause);
+  return Math.floor(t.elapsedBeforePause + (Date.now() - t.startedAt) / 1000);
+}
+
+function formatTime(s) { if (s == null) return '—'; const m = Math.floor(s/60).toString().padStart(2,'0'); const sec=(s%60).toString().padStart(2,'0'); return `T+ ${m}:${sec}`; }
+function formatTimeRaw(s) { if (s == null) return '—'; const m = Math.floor(s/60).toString().padStart(2,'0'); const sec=(s%60).toString().padStart(2,'0'); return `${m}:${sec}`; }
+
+function startTimer() {
+  if (session.role !== 'lead') return;
+  const t = state.current.timer;
+  if (t.isRunning) return;
+  t.startedAt = Date.now(); t.isRunning = true;
+  if (!state.current.triggers.arrival) state.current.triggers.arrival = 0;
+  document.getElementById('btn-start').disabled = true;
+  document.getElementById('btn-pause').disabled = false;
+  document.getElementById('timer-status').textContent = 'Running — patient arrival logged';
+  document.getElementById('timer-display').classList.remove('paused');
+  restartTimerInterval();
+  saveState(); broadcastTimer();
+}
+
+function pauseTimer() {
+  if (session.role !== 'lead') return;
+  const t = state.current.timer;
+  if (!t.isRunning) return;
+  t.elapsedBeforePause += (Date.now() - t.startedAt) / 1000;
+  t.isRunning = false; t.startedAt = null;
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-pause').disabled = true;
+  document.getElementById('timer-status').textContent = 'Paused';
+  document.getElementById('timer-display').classList.add('paused');
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  saveState(); broadcastTimer();
+}
+
+function resetTimer() {
+  if (session.role !== 'lead') return;
+  if (!confirm('Reset the timer? This clears all triggers and action timestamps.')) return;
+  if (timerInterval) { clearInterval(timerInterval); timerInterval = null; }
+  state.current.timer = { startedAt: null, elapsedBeforePause: 0, isRunning: false };
+  state.current.triggers = { arrival: null, vomiting: null, seizure: null, mucusPlug: null, icpSigns: null, hypotension: null };
+  state.current.actions = {};
+  document.getElementById('btn-start').disabled = false;
+  document.getElementById('btn-pause').disabled = true;
+  document.getElementById('timer-status').textContent = 'Ready — press Start when patient arrives';
+  document.getElementById('timer-display').classList.remove('paused');
+  renderTracker();
+  saveState(); broadcastState();
+}
+
+function restartTimerInterval() {
+  if (timerInterval) clearInterval(timerInterval);
+  timerInterval = setInterval(() => updateTrackerUI(), 250);
+}
+
+function logTrigger(triggerId) {
+  if (triggerId === 'arrival') return;
+  if (session.role !== 'lead') { sendToLead({ type: 'request-trigger', triggerId }); return; }
+  applyTriggerLog(triggerId);
+}
+
+function applyTriggerLog(triggerId) {
+  if (!state.current.timer.startedAt && !state.current.timer.elapsedBeforePause) { alert('Start the timer first.'); return; }
+  const t = elapsedSeconds();
+  if (state.current.triggers[triggerId]) {
+    if (!confirm('Already logged at ' + formatTimeRaw(state.current.triggers[triggerId]) + '. Update to now?')) return;
+  }
+  state.current.triggers[triggerId] = t;
+  updateTrackerUI(); renderTracker(); saveState(); broadcastState();
+}
+
+function logAction(actionId) {
+  if (session.role !== 'lead') { sendToLead({ type: 'request-action', actionId, byName: session.myName }); return; }
+  applyActionLog(actionId, session.myName);
+}
+
+function applyActionLog(actionId, byName) {
+  if (!state.current.timer.startedAt && !state.current.timer.elapsedBeforePause) { alert('Start the timer first.'); return; }
+  const action = ACTIONS.find(a => a.id === actionId);
+  if (!action) return;
+  if (action.trigger !== 'arrival') {
+    if (!state.current.triggers[action.trigger]) {
+      alert('Log the trigger event first: ' + (TRIGGERS.find(t => t.id === action.trigger)?.name));
+      return;
+    }
+  }
+  if (state.current.actions[actionId]) {
+    if (!confirm('Action already logged. Undo this action?')) return;
+    delete state.current.actions[actionId];
+  } else {
+    state.current.actions[actionId] = { t: elapsedSeconds(), by: byName || 'Lead', notes: '' };
+  }
+  updateTrackerUI(); renderTracker(); saveState(); broadcastState();
+}
+
+function undoAction(actionId, event) {
+  event.stopPropagation();
+  if (session.role !== 'lead') { sendToLead({ type: 'request-action', actionId, byName: session.myName }); return; }
+  delete state.current.actions[actionId];
+  updateTrackerUI(); renderTracker(); saveState(); broadcastState();
+}
+
+function getActionVelocityBand(action) {
+  const log = state.current.actions[action.id];
+  if (!log) return 'pending';
+  const triggerTime = state.current.triggers[action.trigger];
+  if (triggerTime == null) return 'pending';
+  const elapsed = log.t - triggerTime;
+  if (elapsed <= action.mastery) return 'mastery';
+  if (elapsed <= action.proficient) return 'proficient';
+  return 'late';
+}
+
+function renderTracker() {
+  if (!state.current) return;
+  renderFacultyList();
+  const tlist = document.getElementById('triggers-list');
+  let thtml = '';
+  TRIGGERS.forEach(tr => {
+    const t = state.current.triggers[tr.id];
+    const fired = t != null;
+    const time = fired ? formatTimeRaw(t) : '—';
+    const cls = fired ? 'fired' : '';
+    const clickAttr = tr.autoStart ? '' : `onclick="logTrigger('${tr.id}')"`;
+    const note = tr.autoStart ? '<span style="font-size:10px;color:var(--grey);">(auto on Start)</span>' : '';
+    thtml += `<button class="trigger-btn ${cls}" ${clickAttr}><span>${tr.name} ${note}</span><span class="time">${time}</span></button>`;
+  });
+  tlist.innerHTML = thtml;
+
+  const mflist = document.getElementById('manual-flags-list');
+  const manualFlags = RED_FLAGS.filter(f => !f.auto);
+  mflist.innerHTML = manualFlags.map(f => `
+    <label><input type="checkbox" ${state.current.manualRedFlags[f.id] ? 'checked' : ''}
+      onchange="toggleManualFlag('${f.id}', this.checked)"><span>${f.name}</span></label>
+  `).join('');
+
+  ['phase1', 'phase2', 'endphase'].forEach(group => {
+    const container = document.getElementById(group + '-actions');
+    let html = '';
+    ACTIONS.filter(a => a.group === group).forEach(action => {
+      const log = state.current.actions[action.id];
+      const triggerFired = action.trigger === 'arrival'
+        ? (state.current.timer.startedAt || state.current.timer.elapsedBeforePause)
+        : state.current.triggers[action.trigger];
+      const locked = !triggerFired;
+      const band = log ? getActionVelocityBand(action) : '';
+      const cls = locked ? 'locked' : band;
+      const metaText = log
+        ? `Done T+${formatTimeRaw(log.t)} (${band})`
+        : action.trigger === 'arrival' ? `Target ≤${formatTimeRaw(action.mastery)} (Mastery)`
+        : locked ? `Locked until ${TRIGGERS.find(t => t.id === action.trigger).name}`
+        : `Target ≤${formatTimeRaw(action.mastery)} of trigger`;
+      const byTag = log && log.by ? `<div class="by">by ${escapeHtml(log.by)}</div>` : '';
+      const undoBtn = log ? `<span class="undo-x" onclick="undoAction('${action.id}', event)" title="Undo">×</span>` : '';
+      html += `<div class="action-card ${cls}" onclick="${locked ? '' : `logAction('${action.id}')`}">
+        ${undoBtn}<div class="name">${action.name}</div><div class="meta">${metaText}</div>${byTag}
+      </div>`;
+    });
+    container.innerHTML = html;
+  });
+  renderChatMessages();
+  updateTrackerUI();
+}
+
+function toggleManualFlag(flagId, value) {
+  if (session.role !== 'lead') { sendToLead({ type: 'request-flag', flagId, value }); return; }
+  state.current.manualRedFlags[flagId] = value;
+  updateTrackerUI(); saveState(); broadcastState();
+}
+
+function updateTrackerUI() {
+  if (!state.current) return;
+  const td = document.getElementById('timer-display');
+  if (td) td.textContent = formatTime(elapsedSeconds());
+  let mastery=0, prof=0, late=0, pending=0;
+  ACTIONS.forEach(a => {
+    const b = getActionVelocityBand(a);
+    if (b==='mastery') mastery++;
+    else if (b==='proficient') prof++;
+    else if (b==='late') late++;
+    else pending++;
+  });
+  const sm = document.getElementById('stat-mastery'); if (sm) sm.textContent = mastery;
+  const sp = document.getElementById('stat-proficient'); if (sp) sp.textContent = prof;
+  const sl = document.getElementById('stat-late'); if (sl) sl.textContent = late;
+  const spend = document.getElementById('stat-pending'); if (spend) spend.textContent = pending;
+  const total = ACTIONS.length;
+  const completed = mastery+prof+late;
+  const masteryPct = mastery/total;
+  let bandText = '—';
+  if (completed >= 8) {
+    if (masteryPct >= 0.7) bandText = 'Mastery';
+    else if (masteryPct >= 0.5) bandText = 'Advanced';
+    else if (completed/total >= 0.7) bandText = 'Proficient';
+    else if (completed/total >= 0.5) bandText = 'Developing';
+    else bandText = 'Unsafe';
+  }
+  const sb = document.getElementById('stat-band'); if (sb) sb.textContent = bandText;
+  const rfDiv = document.getElementById('red-flags-display');
+  if (rfDiv) {
+    const detected = detectRedFlags();
+    if (detected.length === 0) rfDiv.innerHTML = '';
+    else rfDiv.innerHTML = `<div class="red-flags-warning"><strong>⚠ Red flags:</strong>
+      <ul>${detected.map(f => `<li>${f.name}</li>`).join('')}</ul></div>`;
+  }
+}
+
+function renderFacultyList() {
+  const div = document.getElementById('faculty-list');
+  if (!div) return;
+  if (session.faculty.length === 0) {
+    div.innerHTML = '<div class="muted" style="font-size: 11px;">Just you. Tap "Connect faculty" to invite others.</div>';
+    return;
+  }
+  div.innerHTML = session.faculty.map(f => `
+    <div class="faculty-item ${f.isLead ? 'lead' : ''}">
+      <span class="dot ${f.online ? '' : 'offline'}"></span>
+      <span class="name">${escapeHtml(f.name)}</span>
+      <span class="role">${escapeHtml(f.focus || '')}</span>
+    </div>
+  `).join('');
+}
+
+function detectRedFlags() {
+  if (!state.current) return [];
+  const detected = [];
+  RED_FLAGS.forEach(f => {
+    if (f.auto) { try { if (f.detect(state.current)) detected.push(f); } catch (e) {} }
+    else { if (state.current.manualRedFlags[f.id]) detected.push(f); }
+  });
+  return detected;
+}
+
+// =========================================================================
+// CHAT
+// =========================================================================
+
+function sendChat() {
+  const input = document.getElementById('chat-input');
+  const text = input.value.trim();
+  if (!text) return;
+  const msg = { from: session.myName, text, ts: Date.now() };
+  input.value = '';
+  if (session.role === 'lead') {
+    pushChatMessage(msg, true);
+  } else {
+    sendToLead({ type: 'request-chat', msg });
+    pushChatMessage(msg, false);
+  }
+}
+
+function pushChatMessage(msg, broadcast) {
+  if (!state.current) {
+    if (!session.preSessionChat) session.preSessionChat = [];
+    session.preSessionChat.push(msg);
+    renderChatMessages();
+    if (broadcast) broadcastToClients({ type: 'chat-msg', msg });
+    return;
+  }
+  state.current.chat = state.current.chat || [];
+  state.current.chat.push(msg);
+  renderChatMessages();
+  saveState();
+  if (broadcast) broadcastToClients({ type: 'chat-msg', msg });
+}
+
+function pushSystemChat(text) {
+  pushChatMessage({ from: 'System', text, ts: Date.now(), system: true }, false);
+}
+
+function renderChatMessages() {
+  const box = document.getElementById('chat-messages');
+  if (!box) return;
+  const msgs = (state.current && state.current.chat) ? state.current.chat : (session.preSessionChat || []);
+  if (msgs.length === 0) { box.innerHTML = '<div class="muted" style="text-align:center;padding:8px;">No messages yet</div>'; return; }
+  box.innerHTML = msgs.map(m => {
+    const time = new Date(m.ts).toLocaleTimeString([], {hour:'2-digit', minute:'2-digit'});
+    return `<div class="chat-msg ${m.system ? 'system' : ''}">
+      <div class="header"><span class="from">${escapeHtml(m.from)}</span><span>${time}</span></div>
+      <div class="text">${escapeHtml(m.text)}</div>
+    </div>`;
+  }).join('');
+  box.scrollTop = box.scrollHeight;
+}
+
+// =========================================================================
+// END SIM + DEBRIEF
+// =========================================================================
+
+function endSim() {
+  if (session.role !== 'lead') return;
+  if (state.current.timer.isRunning) pauseTimer();
+  state.current.redFlags = detectRedFlags().map(f => f.id);
+  renderDebrief(); navTo('debrief'); broadcastState();
+}
+
+function renderDebrief() {
+  const c = state.current; if (!c) return;
+  const meta = document.getElementById('debrief-meta');
+  meta.innerHTML = `
+    <div>Date: <span>${c.metadata.date || '—'}</span></div>
+    <div>Scenario: <span>${escapeHtml(c.metadata.scenario || '—')}</span></div>
+    <div>Location: <span>${escapeHtml(c.metadata.location || '—')}</span></div>
+    <div>Rotation #: <span>${c.metadata.rotation || '—'}</span></div>
+    <div>Primary rater: <span>${escapeHtml(c.metadata.rater1 || '—')}</span></div>
+    <div>Stopwatch rater: <span>${escapeHtml(c.metadata.rater2 || '—')}</span></div>
+  `;
+  document.getElementById('print-meta').textContent =
+    `${c.metadata.date || ''} · ${c.metadata.scenario || ''} · Rotation ${c.metadata.rotation || '—'} · Rater: ${c.metadata.rater1 || ''}`;
+
+  const roster = document.getElementById('debrief-roster');
+  let rhtml = `<table style="font-size:13px;"><thead><tr><th>Name</th><th>Unit</th><th>Profession</th><th>Role</th><th>Yrs exp</th></tr></thead><tbody>`;
+  c.facesheet.participants.forEach(p => {
+    rhtml += `<tr><td>${escapeHtml(p.name||'—')}</td><td>${escapeHtml(p.unit||'—')}</td><td>${escapeHtml(p.profession||'—')}</td><td>${escapeHtml(p.role||'—')}</td><td>${escapeHtml(p.yearsExp||'—')}</td></tr>`;
+  });
+  rhtml += '</tbody></table>';
+  roster.innerHTML = rhtml;
+
+  const trig = document.getElementById('debrief-triggers');
+  let thtml = `<table style="font-size:13px;"><thead><tr><th>Event</th><th>Time (T+)</th></tr></thead><tbody>`;
+  TRIGGERS.forEach(tr => {
+    const t = c.triggers[tr.id];
+    thtml += `<tr><td>${tr.name}</td><td>${t != null ? formatTimeRaw(t) : '<span class="muted">not fired</span>'}</td></tr>`;
+  });
+  thtml += '</tbody></table>';
+  trig.innerHTML = thtml;
+
+  renderActionsTable();
+
+  const rfCard = document.getElementById('red-flags-card');
+  const rfDiv = document.getElementById('debrief-red-flags');
+  const detected = detectRedFlags();
+  if (detected.length === 0) rfCard.style.display = 'none';
+  else {
+    rfCard.style.display = 'block';
+    rfDiv.innerHTML = `<p style="color: var(--red); font-weight: 700; margin-bottom: 8px;">Any red flag fails the run regardless of composite score.</p>
+      <ul style="margin-left: 20px;">${detected.map(f => `<li style="margin-bottom: 6px;"><strong>${f.name}</strong></li>`).join('')}</ul>`;
+  }
+
+  renderDomainScores();
+  document.getElementById('db-strengths').value = c.debrief.strengths || '';
+  document.getElementById('db-opportunities').value = c.debrief.opportunities || '';
+  document.getElementById('db-velocity').value = c.debrief.velocity || '';
+  document.getElementById('db-remediation').value = c.debrief.remediation || '';
+  ['db-strengths', 'db-opportunities', 'db-velocity', 'db-remediation'].forEach(id => {
+    const el = document.getElementById(id);
+    el.oninput = () => {
+      const key = id.replace('db-', '');
+      const map = { strengths: 'strengths', opportunities: 'opportunities', velocity: 'velocity', remediation: 'remediation' };
+      state.current.debrief[map[key]] = el.value;
+      saveState();
+      renderPrintNarrative();
+    };
+  });
+  renderPrintNarrative();
+
+  const chatLog = document.getElementById('debrief-chat-log');
+  const msgs = c.chat || [];
+  if (msgs.length === 0) chatLog.innerHTML = '<p class="muted">No chat messages during this simulation.</p>';
+  else chatLog.innerHTML = msgs.map(m => {
+    const time = new Date(m.ts).toLocaleTimeString();
+    return `<div style="padding:4px 0;border-bottom:1px solid var(--vlight);font-size:12px;">
+      <strong>${escapeHtml(m.from)}</strong> <span class="muted">${time}</span><br>${escapeHtml(m.text)}
+    </div>`;
+  }).join('');
+
+  if (c.handoff && c.handoff.transcript) {
+    document.getElementById('transcript-section').style.display = 'block';
+    document.getElementById('transcript-box').textContent = c.handoff.transcript;
+    renderHandoffAnalysis(c.handoff);
+  } else {
+    document.getElementById('handoff-analysis-card').style.display = 'none';
+  }
+}
+
+function renderActionsTable() {
+  const c = state.current;
+  const table = document.getElementById('debrief-actions-table');
+  let html = `<thead><tr>
+    <th style="width:170px;">Action</th>
+    <th style="width:60px;">T+</th>
+    <th style="width:90px;">Velocity</th>
+    <th style="width:140px;">References</th>
+    <th>Teaching point &amp; excerpt</th>
+  </tr></thead><tbody>`;
+  ACTIONS.forEach(a => {
+    const log = c.actions[a.id];
+    const band = log ? getActionVelocityBand(a) : null;
+    const t = log ? `T+${formatTimeRaw(log.t)}` : '—';
+    const pill = band ? `<span class="velocity-pill ${band}">${band}</span>` : `<span class="velocity-pill missed">Missed</span>`;
+    html += `<tr>
+      <td><strong>${escapeHtml(a.name)}</strong></td>
+      <td style="font-family: monospace; font-size: 12px;">${t}</td>
+      <td>${pill}</td>
+      <td><span class="ref-tag cpg">${escapeHtml(a.cpg)}</span><span class="ref-tag">${escapeHtml(a.slide)}</span></td>
+      <td style="font-size: 12px;">${escapeHtml(a.teaching)}<div class="excerpt-box">${escapeHtml(a.excerpt)}</div></td>
+    </tr>`;
+  });
+  html += '</tbody>';
+  table.innerHTML = html;
+}
+
+function renderDomainScores() {
+  const grid = document.getElementById('domain-scores-grid');
+  let html = '';
+  DOMAINS.forEach(d => {
+    const val = state.current.domainScores[d.id] ?? '';
+    html += `<div class="domain-score-card">
+      <div class="name">${d.id}. ${d.name}</div>
+      <div class="input-row">
+        <input type="number" min="0" max="${d.max}" value="${val}" oninput="updateDomainScore(${d.id}, this.value)" placeholder="—">
+        <span class="max">/ ${d.max}</span>
+      </div>
+    </div>`;
+  });
+  grid.innerHTML = html;
+  updateComposite();
+  renderPrintDomainScores();
+}
+
+function updateDomainScore(id, val) {
+  if (session.role !== 'lead') { sendToLead({ type: 'request-domain-score', domainId: id, value: val }); return; }
+  state.current.domainScores[id] = val;
+  updateComposite(); saveState(); broadcastState(); renderPrintDomainScores();
+}
+
+function calculateComposite(sim) {
+  let total = 0, hasAny = false;
+  DOMAINS.forEach(d => { const v = parseFloat(sim.domainScores[d.id]); if (!isNaN(v)) { total += v; hasAny = true; } });
+  return hasAny ? total : null;
+}
+
+function updateComposite() {
+  const composite = calculateComposite(state.current);
+  const scoreEl = document.getElementById('composite-score');
+  const bandEl = document.getElementById('composite-band');
+  if (composite == null) {
+    scoreEl.textContent = '—'; bandEl.textContent = 'Not scored'; bandEl.style.background = 'var(--grey)';
+  } else {
+    scoreEl.textContent = composite + ' / 100';
+    const band = getBand(composite);
+    bandEl.textContent = band.name; bandEl.style.background = band.color;
+  }
+}
+
+function renderPrintDomainScores() {
+  const el = document.getElementById('print-domain-scores'); if (!el) return;
+  let html = '<table style="font-size:12px;"><thead><tr><th>Domain</th><th>Score</th><th>Max</th></tr></thead><tbody>';
+  DOMAINS.forEach(d => html += `<tr><td>${d.id}. ${d.name}</td><td><strong>${state.current.domainScores[d.id] || '—'}</strong></td><td>${d.max}</td></tr>`);
+  const composite = calculateComposite(state.current);
+  const band = composite !== null ? getBand(composite).name : '—';
+  html += `<tr style="background: var(--ltblue); font-weight: 700;"><td>Composite</td><td>${composite !== null ? composite : '—'}</td><td>100 — Band: ${band}</td></tr></tbody></table>`;
+  el.innerHTML = html;
+}
+
+function renderPrintNarrative() {
+  const el = document.getElementById('print-narrative'); if (!el) return;
+  const d = state.current.debrief;
+  el.innerHTML = `
+    <h4 style="font-size:13px;margin-top:8px;">Strengths</h4><p style="font-size:12px;">${escapeHtml(d.strengths || '—').replace(/\n/g, '<br>')}</p>
+    <h4 style="font-size:13px;margin-top:8px;">Opportunities</h4><p style="font-size:12px;">${escapeHtml(d.opportunities || '—').replace(/\n/g, '<br>')}</p>
+    <h4 style="font-size:13px;margin-top:8px;">Velocity findings</h4><p style="font-size:12px;">${escapeHtml(d.velocity || '—').replace(/\n/g, '<br>')}</p>
+    <h4 style="font-size:13px;margin-top:8px;">Remediation plan</h4><p style="font-size:12px;">${escapeHtml(d.remediation || '—').replace(/\n/g, '<br>')}</p>
+  `;
+}
+
+async function saveAndComplete() {
+  if (session.role !== 'lead') return;
+  state.current.completedAt = Date.now();
+  state.current.redFlags = detectRedFlags().map(f => f.id);
+  if (state.current._editingIndex != null) {
+    state.sims[state.current._editingIndex] = state.current;
+    delete state.current._editingIndex;
+  } else {
+    state.sims.push(state.current);
+  }
+  state.current = null;
+  await saveState();
+  navTo('home');
+}
+
+// =========================================================================
+// AUDIO RECORDING + TRANSCRIPTION
+// =========================================================================
+
+async function startRecording() {
+  const errBox = document.getElementById('recording-error');
+  errBox.style.display = 'none';
+  if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia || !window.MediaRecorder) {
+    showRecordingError('MediaRecorder API not supported. Use Chrome, Safari 14.3+, or Firefox.');
+    showManualEntry();
+    return;
+  }
+  try {
+    const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+    audioChunks = [];
+    const mimeType = MediaRecorder.isTypeSupported('audio/webm') ? 'audio/webm'
+                    : MediaRecorder.isTypeSupported('audio/mp4') ? 'audio/mp4' : '';
+    mediaRecorder = new MediaRecorder(stream, mimeType ? { mimeType } : undefined);
+    mediaRecorder.ondataavailable = (e) => { if (e.data.size > 0) audioChunks.push(e.data); };
+    mediaRecorder.onstop = () => {
+      audioBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType });
+      stream.getTracks().forEach(t => t.stop());
+      document.getElementById('btn-download-audio').style.display = '';
+    };
+    mediaRecorder.start();
+    recordingStartedAt = Date.now();
+    document.getElementById('btn-record-start').style.display = 'none';
+    document.getElementById('btn-record-stop').style.display = '';
+    document.getElementById('mic-icon').classList.add('recording');
+    document.getElementById('recording-status').textContent = 'Recording… have the team perform the verbal handoff now.';
+    document.getElementById('transcript-section').style.display = 'block';
+    document.getElementById('transcript-box').textContent = '';
+    liveTranscript = ''; interimTranscript = '';
+    recordingInterval = setInterval(updateRecordingTime, 250);
+    startSpeechRecognition();
+  } catch (e) {
+    if (e.name === 'NotAllowedError') showRecordingError('Microphone permission denied. Allow microphone access, or use manual transcript entry below.');
+    else if (e.name === 'NotFoundError') showRecordingError('No microphone found. Use manual transcript entry below.');
+    else showRecordingError('Could not start recording: ' + e.message + '. Use manual transcript entry below.');
+    showManualEntry();
+  }
+}
+
+function showRecordingError(msg) {
+  const errBox = document.getElementById('recording-error');
+  errBox.textContent = msg; errBox.style.display = 'block';
+}
+
+function showManualEntry() {
+  document.getElementById('transcript-manual-section').style.display = 'block';
+}
+
+function updateRecordingTime() {
+  const elapsed = Math.floor((Date.now() - recordingStartedAt) / 1000);
+  document.getElementById('recording-time').textContent = formatTimeRaw(elapsed);
+}
+
+function startSpeechRecognition() {
+  const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+  if (!SR) {
+    document.getElementById('recording-status').textContent = 'Recording… (live transcription not supported in this browser; you can paste the transcript after stopping.)';
+    return;
+  }
+  try {
+    speechRecognition = new SR();
+    speechRecognition.continuous = true;
+    speechRecognition.interimResults = true;
+    speechRecognition.lang = 'en-US';
+    speechRecognition.onresult = (event) => {
+      let interim = '', final = '';
+      for (let i = event.resultIndex; i < event.results.length; i++) {
+        const transcript = event.results[i][0].transcript;
+        if (event.results[i].isFinal) final += transcript + ' ';
+        else interim += transcript;
+      }
+      if (final) liveTranscript += final;
+      interimTranscript = interim;
+      updateTranscriptBox();
+    };
+    speechRecognition.onerror = (e) => {
+      if (e.error === 'no-speech' || e.error === 'aborted') return;
+      console.warn('Speech recognition error:', e.error);
+    };
+    speechRecognition.onend = () => {
+      if (mediaRecorder && mediaRecorder.state === 'recording') {
+        try { speechRecognition.start(); } catch (e) {}
+      }
+    };
+    speechRecognition.start();
+  } catch (e) { console.warn('Could not start speech recognition:', e); }
+}
+
+function updateTranscriptBox() {
+  const box = document.getElementById('transcript-box');
+  box.innerHTML = escapeHtml(liveTranscript) + '<span class="interim">' + escapeHtml(interimTranscript) + '</span>';
+  box.scrollTop = box.scrollHeight;
+}
+
+function stopRecording() {
+  if (mediaRecorder && mediaRecorder.state === 'recording') mediaRecorder.stop();
+  if (speechRecognition) { try { speechRecognition.stop(); } catch (e) {} speechRecognition = null; }
+  if (recordingInterval) { clearInterval(recordingInterval); recordingInterval = null; }
+  document.getElementById('mic-icon').classList.remove('recording');
+  document.getElementById('btn-record-start').style.display = '';
+  document.getElementById('btn-record-stop').style.display = 'none';
+  document.getElementById('recording-status').textContent = 'Stopped. Review/edit transcript below; analysis runs automatically.';
+  setTimeout(() => {
+    const text = document.getElementById('transcript-box').innerText.trim();
+    runHandoffAnalysis(text);
+  }, 300);
+}
+
+function downloadAudio() {
+  if (!audioBlob) return;
+  const url = URL.createObjectURL(audioBlob);
+  const a = document.createElement('a');
+  a.href = url;
+  const ext = audioBlob.type.includes('mp4') ? 'm4a' : 'webm';
+  a.download = `handoff_${state.current.metadata.date || 'sim'}_R${state.current.metadata.rotation || '1'}.${ext}`;
+  document.body.appendChild(a); a.click(); document.body.removeChild(a);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function useManualTranscript() {
+  const text = document.getElementById('transcript-manual').value.trim();
+  if (!text) { alert('Enter or paste the transcript first.'); return; }
+  liveTranscript = text;
+  document.getElementById('transcript-section').style.display = 'block';
+  document.getElementById('transcript-box').textContent = text;
+  runHandoffAnalysis(text);
+}
+
+function rerunAnalysis() {
+  const text = document.getElementById('transcript-box').innerText.trim();
+  if (!text) { alert('No transcript to analyze.'); return; }
+  runHandoffAnalysis(text);
+}
+
+function clearTranscript() {
+  if (!confirm('Clear transcript and analysis?')) return;
+  liveTranscript = '';
+  document.getElementById('transcript-box').textContent = '';
+  document.getElementById('handoff-analysis-card').style.display = 'none';
+  if (state.current) { state.current.handoff = null; saveState(); broadcastState(); }
+}
+
+// =========================================================================
+// HANDOFF ANALYSIS
+// =========================================================================
+
+function runHandoffAnalysis(transcript) {
+  if (!transcript || transcript.length < 20) {
+    alert('Transcript too short to analyze. Need at least 20 characters.');
+    return;
+  }
+  const lowerText = transcript.toLowerCase();
+  const wordCount = transcript.split(/\s+/).filter(w => w.length > 0).length;
+
+  // STRUCTURAL
+  const structural = HANDOFF_ELEMENTS.map(el => {
+    const matches = el.keywords.filter(k => lowerText.includes(k.toLowerCase()));
+    let status = 'missed';
+    if (matches.length >= el.minMatches) status = 'covered';
+    else if (matches.length > 0) status = 'partial';
+    let evidence = '';
+    if (matches.length > 0) {
+      const firstKw = matches[0];
+      const idx = lowerText.indexOf(firstKw.toLowerCase());
+      const start = Math.max(0, idx - 30);
+      const end = Math.min(transcript.length, idx + firstKw.length + 50);
+      const snippet = transcript.slice(start, end);
+      const re = new RegExp('(' + firstKw.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + ')', 'i');
+      evidence = '"…' + escapeHtml(snippet).replace(re, '<span class="keyword">$1</span>') + '…"';
+    }
+    return { id: el.id, name: el.name, desc: el.desc, status, matchCount: matches.length, evidence };
+  });
+
+  // CONTENT — compare against actions that were performed
+  const performedActions = ACTIONS.filter(a => state.current.actions[a.id]);
+  const content = performedActions.map(a => {
+    const keywords = ACTION_HANDOFF_KEYWORDS[a.id] || [];
+    if (keywords.length === 0) return null; // no mapping defined
+    const matches = keywords.filter(k => lowerText.includes(k.toLowerCase()));
+    const mentioned = matches.length > 0;
+    return { id: a.id, name: a.name, mentioned, matchedKeyword: matches[0] || null, cpg: a.cpg };
+  }).filter(Boolean);
+
+  // EVENTS that happened — were they mentioned?
+  const eventChecks = [];
+  if (state.current.triggers.seizure != null) {
+    const mentioned = ['seizure', 'seized', 'convulsion'].some(k => lowerText.includes(k));
+    eventChecks.push({ name: 'Seizure event', mentioned, what: 'Patient had a seizure during care' });
+  }
+  if (state.current.triggers.vomiting != null) {
+    const mentioned = ['vomit', 'emesis', 'aspirat'].some(k => lowerText.includes(k));
+    eventChecks.push({ name: 'Vomiting / aspiration risk event', mentioned, what: 'Patient vomited during care' });
+  }
+  if (state.current.triggers.mucusPlug != null) {
+    const mentioned = ['mucus plug', 'plug', 'high pip', 'suction'].some(k => lowerText.includes(k));
+    eventChecks.push({ name: 'Mucus plug / airway event', mentioned, what: 'High PIP / mucus plug occurred' });
+  }
+  if (state.current.triggers.icpSigns != null) {
+    const mentioned = ['icp', 'herniat', 'cushing', 'pupil chang', 'blown pupil'].some(k => lowerText.includes(k));
+    eventChecks.push({ name: 'ICP / herniation signs', mentioned, what: 'Signs of elevated ICP appeared' });
+  }
+  if (state.current.triggers.hypotension != null) {
+    const mentioned = ['hypotens', 'low pressure', 'sbp drop', 'pressure dropped'].some(k => lowerText.includes(k));
+    eventChecks.push({ name: 'Hypotension episode', mentioned, what: 'Hypotension occurred during care' });
+  }
+
+  // Score
+  const structuralCovered = structural.filter(e => e.status === 'covered').length;
+  const structuralPartial = structural.filter(e => e.status === 'partial').length;
+  const structuralScore = (structuralCovered + 0.5 * structuralPartial) / HANDOFF_ELEMENTS.length * 100;
+
+  const contentMentioned = content.filter(c => c.mentioned).length;
+  const contentScore = content.length > 0 ? (contentMentioned / content.length * 100) : 100;
+
+  const eventsMentioned = eventChecks.filter(e => e.mentioned).length;
+  const eventsScore = eventChecks.length > 0 ? (eventsMentioned / eventChecks.length * 100) : 100;
+
+  const completenessScore = Math.round((structuralScore * 0.4 + contentScore * 0.4 + eventsScore * 0.2));
+
+  // Improvements
+  const improvements = [];
+  structural.filter(e => e.status === 'missed').forEach(e => {
+    improvements.push({ category: 'Structural', text: `<strong>${e.name} not communicated</strong> — ${e.desc}. SBAR/MIST frameworks emphasize this element for receiving team safety.` });
+  });
+  content.filter(c => !c.mentioned).forEach(c => {
+    improvements.push({ category: 'Content', text: `<strong>${c.name} not mentioned in handoff</strong> — was performed during sim. Receiving team needs this for continuity (${c.cpg}).` });
+  });
+  eventChecks.filter(e => !e.mentioned).forEach(e => {
+    improvements.push({ category: 'Events', text: `<strong>${e.name} not communicated</strong> — ${e.what}, but no mention in handoff. Receiving team needs to know what happened, not just what's stable now.` });
+  });
+  if (wordCount < 60) {
+    improvements.push({ category: 'Length', text: `<strong>Handoff very brief</strong> (~${wordCount} words). Comprehensive handoffs typically run 150–400 words for a complex TBI patient with this many interventions.` });
+  } else if (wordCount > 600) {
+    improvements.push({ category: 'Length', text: `<strong>Handoff very long</strong> (~${wordCount} words). Aim for a focused 2–3 minute SBAR/MIST; longer handoffs lose the receiver's attention and bury the lede.` });
+  }
+
+  const result = {
+    transcript,
+    wordCount,
+    durationSec: recordingStartedAt ? Math.floor((Date.now() - recordingStartedAt) / 1000) : null,
+    structural, content, eventChecks,
+    structuralScore: Math.round(structuralScore),
+    contentScore: Math.round(contentScore),
+    eventsScore: Math.round(eventsScore),
+    completenessScore,
+    improvements,
+    analyzedAt: Date.now(),
+  };
+
+  if (state.current) {
+    state.current.handoff = result;
+    saveState(); broadcastState();
+  }
+  renderHandoffAnalysis(result);
+}
+
+function renderHandoffAnalysis(analysis) {
+  const card = document.getElementById('handoff-analysis-card');
+  card.style.display = 'block';
+
+  // Meta
+  const meta = document.getElementById('handoff-summary-meta');
+  let durStr = '';
+  if (analysis.durationSec) {
+    const m = Math.floor(analysis.durationSec / 60); const s = analysis.durationSec % 60;
+    durStr = `${m}:${s.toString().padStart(2,'0')}`;
+  }
+  meta.innerHTML = `<div class="muted" style="font-size: 13px;">
+    ${durStr ? `Duration: <strong>${durStr}</strong> · ` : ''}Words: <strong>${analysis.wordCount}</strong>
+    ${durStr ? ` · WPM: <strong>${Math.round(analysis.wordCount / (analysis.durationSec/60))}</strong>` : ''}
+  </div>`;
+
+  // Completeness bar
+  const comp = document.getElementById('handoff-completeness');
+  let band = 'Unsafe', bandColor = 'var(--red)';
+  if (analysis.completenessScore >= 85) { band = 'Excellent'; bandColor = 'var(--green)'; }
+  else if (analysis.completenessScore >= 70) { band = 'Adequate'; bandColor = 'var(--steel)'; }
+  else if (analysis.completenessScore >= 55) { band = 'Marginal'; bandColor = 'var(--amber)'; }
+  comp.innerHTML = `
+    <div style="display: flex; justify-content: space-between; align-items: center; margin-top: 10px;">
+      <strong>Overall completeness: ${analysis.completenessScore}%</strong>
+      <span style="padding: 4px 12px; border-radius: 4px; background: ${bandColor}; color: white; font-size: 12px; font-weight: 700;">${band}</span>
+    </div>
+    <div class="completeness-bar"><div class="completeness-bar-fill" style="width: ${analysis.completenessScore}%;"></div></div>
+    <div class="muted" style="font-size: 11px;">
+      Structural: ${analysis.structuralScore}% (SBAR/MIST elements) ·
+      Content: ${analysis.contentScore}% (actions communicated) ·
+      Events: ${analysis.eventsScore}% (significant events mentioned)
+    </div>
+  `;
+
+  // Structural
+  const struct = document.getElementById('handoff-structural');
+  struct.innerHTML = analysis.structural.map(e => {
+    const icon = e.status === 'covered' ? '✓' : e.status === 'partial' ? '~' : '✗';
+    return `<div class="handoff-element-row ${e.status}">
+      <div class="icon">${icon}</div>
+      <div class="name">${escapeHtml(e.name)}<span class="desc">${escapeHtml(e.desc)}</span></div>
+      <div class="evidence">${e.evidence || '<span class="muted">No relevant content detected</span>'}</div>
+    </div>`;
+  }).join('');
+
+  // Content
+  const cont = document.getElementById('handoff-content');
+  if (analysis.content.length === 0) {
+    cont.innerHTML = '<p class="muted">No analyzable actions were performed during this sim.</p>';
+  } else {
+    cont.innerHTML = analysis.content.map(c => {
+      const icon = c.mentioned ? '✓' : '✗';
+      const status = c.mentioned ? 'covered' : 'missed';
+      const evidence = c.mentioned
+        ? `<span class="muted">Matched keyword: <strong style="color: var(--green);">"${escapeHtml(c.matchedKeyword)}"</strong></span>`
+        : `<span class="muted">Not mentioned in transcript</span>`;
+      return `<div class="handoff-element-row ${status}">
+        <div class="icon">${icon}</div>
+        <div class="name">${escapeHtml(c.name)}<span class="desc">${escapeHtml(c.cpg)}</span></div>
+        <div class="evidence">${evidence}</div>
+      </div>`;
+    }).join('');
+
+    // Add events
+    if (analysis.eventChecks.length > 0) {
+      cont.innerHTML += '<h4 style="margin-top: 12px; font-size: 13px; color: var(--navy);">Significant events</h4>';
+      cont.innerHTML += analysis.eventChecks.map(e => {
+        const icon = e.mentioned ? '✓' : '✗';
+        const status = e.mentioned ? 'covered' : 'missed';
+        return `<div class="handoff-element-row ${status}">
+          <div class="icon">${icon}</div>
+          <div class="name">${escapeHtml(e.name)}<span class="desc">${escapeHtml(e.what)}</span></div>
+          <div class="evidence">${e.mentioned ? '<span class="muted" style="color: var(--green);">Communicated</span>' : '<span class="muted">Not mentioned</span>'}</div>
+        </div>`;
+      }).join('');
+    }
+  }
+
+  // Improvements
+  const imp = document.getElementById('handoff-improvements');
+  if (analysis.improvements.length === 0) {
+    imp.innerHTML = '<li style="background: var(--greenfill); border-left-color: var(--green);"><strong>Excellent handoff.</strong> All major SBAR/MIST elements present, all critical actions communicated, all events explicitly mentioned. This is the standard.</li>';
+  } else {
+    imp.innerHTML = analysis.improvements.map(i => `<li>${i.text}</li>`).join('');
+  }
+}
+
+// =========================================================================
+// EXCEL EXPORT
+// =========================================================================
+
+function exportToExcel() {
+  if (!state.sims || state.sims.length === 0) { alert('No completed simulations to export.'); return; }
+  const wb = XLSX.utils.book_new();
+
+  // SHEET 1: Sim Summary
+  const summary = [[
+    'Sim #', 'Date', 'Scenario', 'Location', 'Rotation', 'Primary rater', 'Stopwatch rater',
+    'Composite (/100)', 'Performance band', 'Red flag count', 'Red flags',
+    'D1 Recognition /12', 'D2 Assessment /13', 'D3 Intervention /25',
+    'D4 Decision /20', 'D5 Team & CRM /20', 'D6 Sustainment /10',
+    'Actions completed', 'Mastery count', 'Proficient count', 'Late count', 'Missed count',
+    'Handoff completeness %', 'Handoff word count', 'Notes', 'Completed at'
+  ]];
+  state.sims.forEach((sim, i) => {
+    let m=0,p=0,l=0,miss=0;
+    ACTIONS.forEach(a => {
+      const log = sim.actions[a.id];
+      if (!log) { miss++; return; }
+      const triggerTime = sim.triggers[a.trigger];
+      if (triggerTime == null) { miss++; return; }
+      const elapsed = log.t - triggerTime;
+      if (elapsed <= a.mastery) m++;
+      else if (elapsed <= a.proficient) p++;
+      else l++;
+    });
+    const composite = calculateComposite(sim);
+    const band = composite !== null ? getBand(composite).name : '—';
+    const rfNames = (sim.redFlags || []).map(id => RED_FLAGS.find(f => f.id === id)?.name).filter(Boolean).join('; ');
+    summary.push([
+      i+1, sim.metadata.date || '', sim.metadata.scenario || '', sim.metadata.location || '',
+      sim.metadata.rotation || '', sim.metadata.rater1 || '', sim.metadata.rater2 || '',
+      composite !== null ? composite : '', band, (sim.redFlags || []).length, rfNames,
+      sim.domainScores[1] || '', sim.domainScores[2] || '', sim.domainScores[3] || '',
+      sim.domainScores[4] || '', sim.domainScores[5] || '', sim.domainScores[6] || '',
+      m+p+l, m, p, l, miss,
+      sim.handoff?.completenessScore ?? '',
+      sim.handoff?.wordCount ?? '',
+      sim.metadata.notes || '',
+      sim.completedAt ? new Date(sim.completedAt).toISOString() : ''
+    ]);
+  });
+  const ws1 = XLSX.utils.aoa_to_sheet(summary);
+  ws1['!cols'] = summary[0].map((h,i) => ({ wch: i === 10 || i === 24 ? 30 : 14 }));
+  XLSX.utils.book_append_sheet(wb, ws1, 'Sim Summary');
+
+  // SHEET 2: Participants
+  const participants = [['Sim #', 'Date', 'Rotation', 'Name', 'Unit / Org', 'Profession', 'Role', 'Years experience']];
+  state.sims.forEach((sim, i) => {
+    sim.facesheet.participants.forEach(p => {
+      participants.push([i+1, sim.metadata.date || '', sim.metadata.rotation || '', p.name || '', p.unit || '', p.profession || '', p.role || '', p.yearsExp || '']);
+    });
+  });
+  const ws2 = XLSX.utils.aoa_to_sheet(participants);
+  ws2['!cols'] = [{wch:6},{wch:12},{wch:8},{wch:20},{wch:22},{wch:18},{wch:20},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws2, 'Participants');
+
+  // SHEET 3: Critical Actions
+  const actions = [['Sim #', 'Action ID', 'Action name', 'Group', 'Trigger', 'Trigger time (sec)',
+    'Completion T+ (sec)', 'Elapsed (sec)', 'Velocity band', 'Mastery target', 'Proficient target',
+    'Logged by', 'CPG ref', 'Slide ref', 'Teaching point', 'Reference excerpt']];
+  state.sims.forEach((sim, i) => {
+    ACTIONS.forEach(a => {
+      const log = sim.actions[a.id];
+      const triggerTime = sim.triggers[a.trigger];
+      let band = 'missed', elapsed = '';
+      if (log && triggerTime != null) {
+        elapsed = log.t - triggerTime;
+        if (elapsed <= a.mastery) band = 'mastery';
+        else if (elapsed <= a.proficient) band = 'proficient';
+        else band = 'late';
+      }
+      actions.push([i+1, a.id, a.name, a.group, a.trigger,
+        triggerTime != null ? triggerTime : '', log ? log.t : '', elapsed, band,
+        a.mastery, a.proficient, log ? (log.by || '') : '',
+        a.cpg, a.slide, a.teaching, a.excerpt]);
+    });
+  });
+  const ws3 = XLSX.utils.aoa_to_sheet(actions);
+  ws3['!cols'] = [{wch:6},{wch:14},{wch:36},{wch:10},{wch:14},{wch:12},{wch:12},{wch:12},{wch:12},{wch:12},{wch:14},{wch:16},{wch:24},{wch:24},{wch:50},{wch:60}];
+  XLSX.utils.book_append_sheet(wb, ws3, 'Critical Actions');
+
+  // SHEET 4: Trigger Events
+  const events = [['Sim #', 'Date', 'Event', 'Time (T+ sec)', 'Time (MM:SS)']];
+  state.sims.forEach((sim, i) => {
+    TRIGGERS.forEach(tr => {
+      const t = sim.triggers[tr.id];
+      events.push([i+1, sim.metadata.date || '', tr.name, t != null ? t : '', t != null ? formatTimeRaw(t) : 'not fired']);
+    });
+  });
+  const ws4 = XLSX.utils.aoa_to_sheet(events);
+  ws4['!cols'] = [{wch:6},{wch:12},{wch:32},{wch:14},{wch:12}];
+  XLSX.utils.book_append_sheet(wb, ws4, 'Trigger Events');
+
+  // SHEET 5: Handoff Analysis
+  const handoff = [['Sim #', 'Date', 'Completeness %', 'Structural %', 'Content %', 'Events %',
+    'Word count', 'Duration (sec)', 'Transcript', 'Improvements (semicolon-separated)']];
+  state.sims.forEach((sim, i) => {
+    if (sim.handoff) {
+      const imps = (sim.handoff.improvements || []).map(im => im.text.replace(/<[^>]+>/g, '')).join('; ');
+      handoff.push([i+1, sim.metadata.date || '',
+        sim.handoff.completenessScore, sim.handoff.structuralScore, sim.handoff.contentScore, sim.handoff.eventsScore,
+        sim.handoff.wordCount, sim.handoff.durationSec || '',
+        sim.handoff.transcript || '', imps]);
+    } else {
+      handoff.push([i+1, sim.metadata.date || '', '—', '—', '—', '—', '—', '—', 'No handoff recorded', '']);
+    }
+  });
+  const ws5 = XLSX.utils.aoa_to_sheet(handoff);
+  ws5['!cols'] = [{wch:6},{wch:12},{wch:14},{wch:14},{wch:14},{wch:14},{wch:12},{wch:14},{wch:60},{wch:80}];
+  XLSX.utils.book_append_sheet(wb, ws5, 'Handoff Analysis');
+
+  // SHEET 6: Chat Log
+  const chat = [['Sim #', 'Date', 'Timestamp', 'From', 'Message']];
+  state.sims.forEach((sim, i) => {
+    (sim.chat || []).forEach(m => {
+      chat.push([i+1, sim.metadata.date || '', new Date(m.ts).toISOString(), m.from || '', m.text || '']);
+    });
+  });
+  const ws6 = XLSX.utils.aoa_to_sheet(chat);
+  ws6['!cols'] = [{wch:6},{wch:12},{wch:22},{wch:20},{wch:60}];
+  XLSX.utils.book_append_sheet(wb, ws6, 'Faculty Chat');
+
+  // SHEET 7: Performance Metrics
+  const metrics = [];
+  metrics.push(['PERFORMANCE METRICS — aggregated across all simulations']);
+  metrics.push([]);
+  metrics.push(['Total simulations:', state.sims.length]);
+  const scored = state.sims.filter(s => calculateComposite(s) !== null);
+  metrics.push(['Sims scored:', scored.length]);
+  if (scored.length > 0) {
+    const composites = scored.map(s => calculateComposite(s));
+    const avg = composites.reduce((a,b) => a+b, 0) / composites.length;
+    metrics.push(['Average composite:', Math.round(avg*10)/10]);
+    metrics.push(['Min composite:', Math.min(...composites)]);
+    metrics.push(['Max composite:', Math.max(...composites)]);
+  }
+  metrics.push([]);
+  metrics.push(['Performance band distribution']);
+  metrics.push(['Band', 'Count', '% of sims']);
+  const bandCount = { Mastery:0, Advanced:0, Proficient:0, Developing:0, Unsafe:0, 'Not scored':0 };
+  state.sims.forEach(s => { const c = calculateComposite(s); if (c===null) bandCount['Not scored']++; else bandCount[getBand(c).name]++; });
+  Object.entries(bandCount).forEach(([band, count]) => {
+    const pct = state.sims.length > 0 ? Math.round(count/state.sims.length*100) : 0;
+    metrics.push([band, count, pct + '%']);
+  });
+  metrics.push([]);
+  metrics.push(['Domain score averages']);
+  metrics.push(['Domain', 'Max', 'Avg score', '% of max']);
+  DOMAINS.forEach(d => {
+    const scores = state.sims.map(s => parseFloat(s.domainScores[d.id])).filter(v => !isNaN(v));
+    if (scores.length === 0) metrics.push([d.name, d.max, '—', '—']);
+    else { const avg = scores.reduce((a,b) => a+b, 0) / scores.length; metrics.push([d.name, d.max, Math.round(avg*10)/10, Math.round(avg/d.max*100) + '%']); }
+  });
+  metrics.push([]);
+  metrics.push(['Per-action velocity performance (% of sims hitting each band)']);
+  metrics.push(['Action', 'Phase', 'Mastery %', 'Proficient %', 'Late %', 'Missed %', 'CPG Ref']);
+  ACTIONS.forEach(a => {
+    let m=0,p=0,l=0,miss=0;
+    state.sims.forEach(sim => {
+      const log = sim.actions[a.id]; const triggerTime = sim.triggers[a.trigger];
+      if (!log || triggerTime == null) { miss++; return; }
+      const elapsed = log.t - triggerTime;
+      if (elapsed <= a.mastery) m++; else if (elapsed <= a.proficient) p++; else l++;
+    });
+    const total = state.sims.length;
+    const pct = (x) => total > 0 ? Math.round(x/total*100) + '%' : '—';
+    metrics.push([a.name, a.group, pct(m), pct(p), pct(l), pct(miss), a.cpg]);
+  });
+  metrics.push([]);
+  metrics.push(['Red flag frequency']);
+  metrics.push(['Red flag', 'Count', '% of sims']);
+  RED_FLAGS.forEach(f => {
+    const count = state.sims.filter(s => (s.redFlags || []).includes(f.id)).length;
+    const pct = state.sims.length > 0 ? Math.round(count/state.sims.length*100) : 0;
+    metrics.push([f.name, count, pct + '%']);
+  });
+  metrics.push([]);
+  metrics.push(['Handoff analysis aggregate']);
+  const withHandoff = state.sims.filter(s => s.handoff);
+  if (withHandoff.length === 0) {
+    metrics.push(['No sims with recorded handoff']);
+  } else {
+    metrics.push(['Sims with recorded handoff:', withHandoff.length]);
+    const avgCompleteness = withHandoff.reduce((a, s) => a + s.handoff.completenessScore, 0) / withHandoff.length;
+    metrics.push(['Avg completeness %:', Math.round(avgCompleteness)]);
+    const avgStruct = withHandoff.reduce((a, s) => a + s.handoff.structuralScore, 0) / withHandoff.length;
+    metrics.push(['Avg structural %:', Math.round(avgStruct)]);
+    const avgContent = withHandoff.reduce((a, s) => a + s.handoff.contentScore, 0) / withHandoff.length;
+    metrics.push(['Avg content %:', Math.round(avgContent)]);
+    metrics.push([]);
+    metrics.push(['Most frequently MISSED handoff elements:']);
+    metrics.push(['Element', 'Missed in # sims', '% missed']);
+    HANDOFF_ELEMENTS.forEach(el => {
+      const missedCount = withHandoff.filter(s => {
+        const found = s.handoff.structural.find(x => x.id === el.id);
+        return found && found.status === 'missed';
+      }).length;
+      const pct = Math.round(missedCount / withHandoff.length * 100);
+      metrics.push([el.name, missedCount, pct + '%']);
+    });
+  }
+
+  const ws7 = XLSX.utils.aoa_to_sheet(metrics);
+  ws7['!cols'] = [{wch:50},{wch:14},{wch:14},{wch:14},{wch:14},{wch:14},{wch:24}];
+  XLSX.utils.book_append_sheet(wb, ws7, 'Performance Metrics');
+
+  const date = new Date().toISOString().slice(0, 10);
+  XLSX.writeFile(wb, `GSW_Head_Sim_Performance_${date}.xlsx`);
+}
+
+// =========================================================================
+// UTIL
+// =========================================================================
+
+function escapeHtml(text) {
+  if (text == null) return '';
+  return String(text)
+    .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;').replace(/'/g, '&#039;');
+}
+
+// =========================================================================
+// INIT
+// =========================================================================
+
+(async function init() {
+  // Detect deep-link join URL
+  const hash = window.location.hash;
+  const joinMatch = hash.match(/join=([A-Z0-9]{6})/i);
+  if (joinMatch) {
+    // Auto-navigate to join flow with code prefilled
+    selectRoleJoining();
+  }
+  // Default to showing role select; do not load state yet (we don't know if lead/joining)
+  setConnectionStatus('offline', 'Not connected');
+})();
+
+</script>
+
+</body>
+</html>
